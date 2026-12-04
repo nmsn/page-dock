@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import ePub, { type Book, type Rendition } from "epubjs";
 import {
   GlobalWorkerOptions,
@@ -18,6 +18,7 @@ type OpenDocument = {
   name: string;
   format: "PDF" | "EPUB";
   buffer: ArrayBuffer;
+  locator?: PageDockReaderLocator | null;
 };
 
 export default function ReaderView() {
@@ -26,6 +27,38 @@ export default function ReaderView() {
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const pendingPositionRef = useRef<{
+    bookId: string;
+    locator: PageDockReaderLocator;
+  } | null>(null);
+  const positionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const queuePositionSave = useCallback((locator: PageDockReaderLocator) => {
+    const bookId = document?.id;
+    if (!bookId) return;
+    pendingPositionRef.current = { bookId, locator };
+    if (positionTimerRef.current) clearTimeout(positionTimerRef.current);
+    positionTimerRef.current = setTimeout(() => {
+      const pending = pendingPositionRef.current;
+      pendingPositionRef.current = null;
+      positionTimerRef.current = null;
+      if (pending) {
+        void window.pageDock.savePosition(pending.bookId, pending.locator).catch((cause: unknown) => {
+          console.error("Could not save reading position:", cause);
+        });
+      }
+    }, 350);
+  }, [document?.id]);
+
+  useEffect(() => () => {
+    if (positionTimerRef.current) clearTimeout(positionTimerRef.current);
+    const pending = pendingPositionRef.current;
+    if (pending) {
+      void window.pageDock.savePosition(pending.bookId, pending.locator).catch((cause: unknown) => {
+        console.error("Could not save reading position:", cause);
+      });
+    }
+  }, []);
 
   useEffect(() => {
     let isActive = true;
@@ -49,8 +82,9 @@ export default function ReaderView() {
           name: payload.book.title,
           format: payload.book.format,
           buffer: data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength) as ArrayBuffer,
+          locator: payload.locator,
         });
-        setZoom(1);
+        setZoom(payload.locator?.format === "pdf" ? payload.locator.zoom ?? 1 : 1);
       } catch (cause) {
         if (isActive) setError(cause instanceof Error ? cause.message : "加载书籍失败。");
       } finally {
@@ -133,21 +167,41 @@ export default function ReaderView() {
           </div>
         )}
         {document?.format === "PDF" && (
-          <PdfDocumentView key={`${document.name}:pdfjs`} document={document} zoom={zoom} />
+          <PdfDocumentView
+            key={`${document.name}:pdfjs`}
+            document={document}
+            zoom={zoom}
+            onPosition={queuePositionSave}
+          />
         )}
         {document?.format === "EPUB" && (
-          <EpubDocumentView key={`${document.name}:epubjs`} document={document} zoom={zoom} />
+          <EpubDocumentView
+            key={`${document.name}:epubjs`}
+            document={document}
+            zoom={zoom}
+            onPosition={queuePositionSave}
+          />
         )}
       </div>
     </section>
   );
 }
 
-function PdfDocumentView({ document, zoom }: { document: OpenDocument; zoom: number }) {
+function PdfDocumentView({
+  document,
+  zoom,
+  onPosition,
+}: {
+  document: OpenDocument;
+  zoom: number;
+  onPosition: (locator: PageDockReaderLocator) => void;
+}) {
   const [pdf, setPdf] = useState<PDFDocumentProxy | null>(null);
   const [error, setError] = useState("");
   const [viewportWidth, setViewportWidth] = useState(0);
   const scrollRootRef = useRef<HTMLDivElement>(null);
+  const onPositionRef = useRef(onPosition);
+  onPositionRef.current = onPosition;
 
   useEffect(() => {
     const task = getDocument({ data: new Uint8Array(document.buffer.slice(0)) });
@@ -178,11 +232,41 @@ function PdfDocumentView({ document, zoom }: { document: OpenDocument; zoom: num
     return () => resizeObserver.disconnect();
   }, [pdf]);
 
+  useEffect(() => {
+    const locator = document.locator;
+    if (!pdf || locator?.format !== "pdf") return;
+    const timer = setTimeout(() => {
+      const root = scrollRootRef.current;
+      const target = root?.querySelector<HTMLElement>(
+        `[data-page-number="${locator.page}"]`,
+      );
+      if (!root || !target) return;
+      const rootTop = root.getBoundingClientRect().top;
+      const pageTop = target.getBoundingClientRect().top;
+      root.scrollTop += pageTop - rootTop - 14 + (locator.offset || 0);
+    }, 160);
+    return () => clearTimeout(timer);
+  }, [document, pdf]);
+
+  const handleScroll = () => {
+    const root = scrollRootRef.current;
+    if (!root) return;
+    const anchorTop = root.getBoundingClientRect().top + 14;
+    const pages = [...root.querySelectorAll<HTMLElement>("[data-page-number]")];
+    const currentPage = pages.find((page) => page.getBoundingClientRect().bottom > anchorTop)
+      || pages[pages.length - 1];
+    if (!currentPage) return;
+    const pageNumber = Number(currentPage.dataset.pageNumber);
+    if (!Number.isSafeInteger(pageNumber) || pageNumber < 1) return;
+    const offset = Math.max(0, anchorTop - currentPage.getBoundingClientRect().top);
+    onPositionRef.current({ format: "pdf", page: pageNumber, offset, zoom });
+  };
+
   if (error) return <div className="reader-message error-message">{error}</div>;
   if (!pdf) return <div className="reader-message">正在解析 PDF…</div>;
 
   return (
-    <div className="pdf-scroll-root" ref={scrollRootRef}>
+    <div className="pdf-scroll-root" ref={scrollRootRef} onScroll={handleScroll}>
       {Array.from({ length: pdf.numPages }, (_, index) => (
         <PdfPage
           key={index + 1}
@@ -295,7 +379,7 @@ function PdfPage({
   }, [baseWidth, isVisible, page, viewportWidth, zoom]);
 
   return (
-    <div className="pdf-page-shell" ref={shellRef}>
+    <div className="pdf-page-shell" data-page-number={pageNumber} ref={shellRef}>
       {page && baseWidth > 0 ? (
         <div className="pdf-page-content" style={{ aspectRatio: `${baseWidth} / ${page.getViewport({ scale: 1 }).height}` }}>
           <canvas ref={canvasRef} />
@@ -306,9 +390,19 @@ function PdfPage({
   );
 }
 
-function EpubDocumentView({ document, zoom }: { document: OpenDocument; zoom: number }) {
+function EpubDocumentView({
+  document,
+  zoom,
+  onPosition,
+}: {
+  document: OpenDocument;
+  zoom: number;
+  onPosition: (locator: PageDockReaderLocator) => void;
+}) {
   const hostRef = useRef<HTMLDivElement>(null);
   const renditionRef = useRef<Rendition | null>(null);
+  const onPositionRef = useRef(onPosition);
+  onPositionRef.current = onPosition;
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -328,7 +422,18 @@ function EpubDocumentView({ document, zoom }: { document: OpenDocument; zoom: nu
         spread: "none",
       });
       renditionRef.current = rendition;
-      void rendition.display().then(() => {
+      const handleRelocated = (location: { start: { cfi: string; href?: string; percentage: number } }) => {
+        if (!location?.start?.cfi) return;
+        onPositionRef.current({
+          format: "epub",
+          cfi: location.start.cfi,
+          href: location.start.href,
+          fraction: location.start.percentage,
+        });
+      };
+      rendition.on("relocated", handleRelocated);
+      const locator = document.locator?.format === "epub" ? document.locator.cfi : undefined;
+      void rendition.display(locator).then(() => {
         if (!isActive) return;
         resizeObserver = new ResizeObserver(([entry]) => {
           rendition.resize(entry.contentRect.width, entry.contentRect.height);

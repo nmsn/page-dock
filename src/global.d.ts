@@ -30,9 +30,14 @@ interface PageDockLibraryResult {
   unavailableRoots?: number;
 }
 
+type PageDockReaderLocator =
+  | { format: "pdf"; page: number; offset?: number; zoom?: number }
+  | { format: "epub"; cfi: string; href?: string; fraction?: number };
+
 interface PageDockBookPayload {
   book: PageDockBook;
   data: Uint8Array | null;
+  locator: PageDockReaderLocator | null;
 }
 
 interface Window {
@@ -48,6 +53,7 @@ interface Window {
     showLibrary: () => Promise<void>;
     getCurrentBook: () => Promise<PageDockBookPayload | null>;
     loadBook: (bookId: string) => Promise<PageDockBookPayload | null>;
+    savePosition: (bookId: string, locator: PageDockReaderLocator) => Promise<void>;
     onBookOpen: (callback: (bookId: string) => void) => () => void;
   };
 }

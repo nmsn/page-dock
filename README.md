@@ -17,7 +17,7 @@ npm install
 npm run dev
 ```
 
-The current development app has a local library window and a separate resizable, always-on-top reader. Add PDF/EPUB files directly or recursively scan folders and refresh them manually; missing files can be re-linked. PDF pages use width fitting and a selectable text layer; EPUB content reflows and scrolls. Drag the reader near a display corner to snap it; size and corner are saved. `Option+Shift+R` toggles visibility. Reading-position persistence, TOC/search UI, and OCR remain to be implemented.
+The current development app has a local library window and a separate resizable, always-on-top reader. Add PDF/EPUB files directly or recursively scan folders and refresh them manually; missing files can be re-linked. PDF pages use width fitting and a selectable text layer; EPUB content reflows and scrolls. Drag the reader near a display corner to snap it; size and corner are saved. Reading position is saved for books in the local library. `Option+Shift+R` toggles visibility. TOC/search UI and OCR remain to be implemented.
 
 ## License
 

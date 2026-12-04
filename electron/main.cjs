@@ -273,11 +273,55 @@ const readCurrentBook = async () => {
     return {
       book,
       data: new Uint8Array(data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength)),
+      locator: database.getPosition(book.id),
     };
   } catch {
     database.markMissing(book.id);
-    return { book: database.getBook(book.id), data: null };
+    return {
+      book: database.getBook(book.id),
+      data: null,
+      locator: database.getPosition(book.id),
+    };
   }
+};
+
+const normalizeLocator = (book, locator) => {
+  if (!locator || typeof locator !== "object" || Array.isArray(locator)) {
+    throw new TypeError("Invalid reading position.");
+  }
+  if (book.format === "PDF") {
+    if (
+      locator.format !== "pdf" ||
+      !Number.isSafeInteger(locator.page) ||
+      locator.page < 1 ||
+      (locator.offset !== undefined && (!Number.isFinite(locator.offset) || locator.offset < 0)) ||
+      (locator.zoom !== undefined && (!Number.isFinite(locator.zoom) || locator.zoom < 0.25 || locator.zoom > 5))
+    ) {
+      throw new TypeError("Invalid PDF reading position.");
+    }
+    return {
+      format: "pdf",
+      page: locator.page,
+      ...(locator.offset === undefined ? {} : { offset: locator.offset }),
+      ...(locator.zoom === undefined ? {} : { zoom: locator.zoom }),
+    };
+  }
+  if (
+    locator.format !== "epub" ||
+    typeof locator.cfi !== "string" ||
+    locator.cfi.length === 0 ||
+    locator.cfi.length > 20000 ||
+    (locator.href !== undefined && (typeof locator.href !== "string" || locator.href.length > 4096)) ||
+    (locator.fraction !== undefined && (!Number.isFinite(locator.fraction) || locator.fraction < 0 || locator.fraction > 1))
+  ) {
+    throw new TypeError("Invalid EPUB reading position.");
+  }
+  return {
+    format: "epub",
+    cfi: locator.cfi,
+    ...(locator.href === undefined ? {} : { href: locator.href }),
+    ...(locator.fraction === undefined ? {} : { fraction: locator.fraction }),
+  };
 };
 
 ipcMain.handle("app:get-info", () => ({
@@ -370,6 +414,16 @@ ipcMain.handle("reader:load-book", async (event, bookId) => {
     throw new TypeError("Invalid book identifier.");
   }
   return readCurrentBook();
+});
+
+ipcMain.handle("reader:save-position", (event, bookId, locator) => {
+  assertReaderSender(event);
+  if (typeof bookId !== "string" || bookId !== activeBookId) {
+    throw new TypeError("Invalid book identifier.");
+  }
+  const book = database.getBook(bookId);
+  if (!book) throw new Error("Book not found in the library.");
+  database.savePosition(bookId, normalizeLocator(book, locator));
 });
 
 app.whenReady().then(() => {
