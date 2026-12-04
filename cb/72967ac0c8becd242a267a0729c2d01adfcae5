@@ -1,0 +1,21 @@
+README.md
+  s_8ee1eec4e3eb2f::t_fdbc98c935461d 20
+electron/main.cjs
+  s_8ee1eec4e3eb2f::t_ac279a8467187e 1,3,7-9,13-17,29-148,150-160,163,181-191,214,236
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "cb72967ac0c8becd242a267a0729c2d01adfcae5",
+  "prompts": {},
+  "sessions": {
+    "s_8ee1eec4e3eb2f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "441f0278-d382-49c9-a590-a040ab2073b9",
+        "model": "codex/gpt-6-luna"
+      },
+      "human_author": "nmsn <136696700@qq.com>"
+    }
+  }
+}
