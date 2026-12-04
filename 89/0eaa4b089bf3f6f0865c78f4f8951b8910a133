@@ -1,0 +1,59 @@
+src/reader/ReaderView.tsx
+  s_8ee1eec4e3eb2f::t_e9e92d48d39b3c 359,362,674,677
+  s_8ee1eec4e3eb2f::t_06d2abe03e1089 414
+  s_8ee1eec4e3eb2f::t_0880260954fc41 399-413,415-435
+  s_8ee1eec4e3eb2f::t_5de8cf71e89b7d 756,758
+  s_8ee1eec4e3eb2f::t_a8ebc88d6b10c7 757,761,763
+  s_8ee1eec4e3eb2f::t_693864a6d93454 158-159
+  s_8ee1eec4e3eb2f::t_7f962ce6b8aa39 312-313,325-326
+  s_8ee1eec4e3eb2f::t_a55048a7a05273 72
+  s_8ee1eec4e3eb2f::t_76fefd365c41d9 71,73-75
+  s_8ee1eec4e3eb2f::t_e0622d9db11375 466-479,482
+  s_8ee1eec4e3eb2f::t_13a2faa9fa5971 156-157
+  s_8ee1eec4e3eb2f::t_e30d304ffd9dff 536,543
+  s_8ee1eec4e3eb2f::t_51b1169e725226 670
+  s_8ee1eec4e3eb2f::t_ee9ab53e167698 120-122
+  s_8ee1eec4e3eb2f::t_d142a8fc4e2f57 690
+  s_8ee1eec4e3eb2f::t_a609f3437ff1bd 263-294
+  s_8ee1eec4e3eb2f::t_e01aa975e706dc 748-749,751
+  s_8ee1eec4e3eb2f::t_aebf8e44829c93 340-342,349-351
+  s_8ee1eec4e3eb2f::t_117de6c3ccb1c6 732
+  s_8ee1eec4e3eb2f::t_59af94f5c5070f 755
+  s_8ee1eec4e3eb2f::t_1a76daefcb1c91 28
+  s_8ee1eec4e3eb2f::t_a357a0ec4e17f3 789-806
+  s_8ee1eec4e3eb2f::t_f649791558d575 311,324
+  s_8ee1eec4e3eb2f::t_2e2a15770acbbe 201-204
+  s_8ee1eec4e3eb2f::t_790303d8e73df3 671
+  s_8ee1eec4e3eb2f::t_24822eb2a17f51 739-747,750,752-754,759-760,762,764-782
+  s_8ee1eec4e3eb2f::t_4a485aaac6d0ad 104-108,114-119,123-126
+  s_8ee1eec4e3eb2f::t_ebfa2fb37f6a12 655-657,664-666
+  s_8ee1eec4e3eb2f::t_6d915102dee23a 613-620
+  s_8ee1eec4e3eb2f::t_315277fce655c0 635
+  s_8ee1eec4e3eb2f::t_a70bb45665f225 523
+  s_8ee1eec4e3eb2f::t_873a634564221b 127
+  s_8ee1eec4e3eb2f::t_5b660234772caa 398
+  s_8ee1eec4e3eb2f::t_6719053a8c60b7 738
+README.md
+  s_8ee1eec4e3eb2f::t_cf8a0e69578bb5 20
+src/style.css
+  s_8ee1eec4e3eb2f::t_4f5a6ec9c9a614 246-272
+  s_8ee1eec4e3eb2f::t_44869d22f808fe 307
+docs/technical-plan.md
+  s_8ee1eec4e3eb2f::t_685f02cf13da9a 356
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "890eaa4b089bf3f6f0865c78f4f8951b8910a133",
+  "prompts": {},
+  "sessions": {
+    "s_8ee1eec4e3eb2f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "441f0278-d382-49c9-a590-a040ab2073b9",
+        "model": "codex/gpt-6-luna"
+      },
+      "human_author": "nmsn <136696700@qq.com>"
+    }
+  }
+}
