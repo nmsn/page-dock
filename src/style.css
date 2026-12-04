@@ -1,0 +1,243 @@
+:root {
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+  color: #242520;
+  background: #f5f4f0;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  min-width: 320px;
+  min-height: 360px;
+  margin: 0;
+}
+
+button { font: inherit; }
+
+.shell {
+  display: flex;
+  height: 100vh;
+  min-height: 360px;
+  flex-direction: column;
+  padding: 28px;
+}
+
+.titlebar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  -webkit-app-region: drag;
+}
+
+.brand-mark {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  border-radius: 12px;
+  background: #d9e8df;
+  color: #1f6848;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.eyebrow {
+  margin: 0 0 2px;
+  color: #7d8077;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.15em;
+}
+
+h1 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+
+.status-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  margin-top: 34px;
+  padding: 14px 15px;
+  border: 1px solid #e6e4dd;
+  border-radius: 13px;
+  background: #fbfaf7;
+}
+
+.status-dot {
+  width: 8px;
+  height: 8px;
+  flex: 0 0 auto;
+  margin-top: 5px;
+  border-radius: 50%;
+  background: #c08a36;
+  box-shadow: 0 0 0 3px #f3eadb;
+}
+
+.status-title, .status-copy { margin: 0; }
+.status-title { font-size: 12px; font-weight: 600; }
+.status-copy { margin-top: 3px; color: #77796f; font-size: 11px; }
+
+.reader-placeholder {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 36px 12px;
+  text-align: center;
+}
+
+.page-icon {
+  display: flex;
+  width: 42px;
+  height: 52px;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+  padding: 10px;
+  border: 1px solid #d9d8d0;
+  border-radius: 8px;
+  background: #eeede7;
+  transform: rotate(-4deg);
+}
+
+.page-icon span { height: 2px; border-radius: 2px; background: #b7b9af; }
+.page-icon span:nth-child(2) { width: 70%; }
+
+.reader-placeholder h2 {
+  margin: 20px 0 0;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.reader-placeholder p {
+  max-width: 230px;
+  margin: 7px 0 0;
+  color: #77796f;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.reader-view {
+  display: flex;
+  min-height: 300px;
+  flex: 1;
+  flex-direction: column;
+  margin: 18px 0;
+}
+
+.reader-toolbar {
+  display: flex;
+  min-height: 36px;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.reader-toolbar button {
+  min-height: 30px;
+  padding: 5px 9px;
+  border: 1px solid #deddd6;
+  border-radius: 8px;
+  background: #fbfaf7;
+  color: #35362f;
+  cursor: pointer;
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+.reader-toolbar button:hover { background: #fff; }
+.file-input { display: none; }
+.document-title {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  color: #64665e;
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.zoom-controls { display: flex; align-items: center; gap: 3px; }
+.reader-toolbar .zoom-value { min-width: 42px; padding-right: 5px; padding-left: 5px; }
+
+.reader-stage {
+  position: relative;
+  min-height: 240px;
+  flex: 1;
+  overflow: hidden;
+  border: 1px solid #e1dfd8;
+  border-radius: 12px;
+  background: #eeede7;
+}
+
+.reader-message {
+  display: grid;
+  min-height: 120px;
+  height: 100%;
+  place-items: center;
+  padding: 20px;
+  color: #77796f;
+  font-size: 11px;
+  text-align: center;
+}
+
+.reader-message.error-message { color: #9b3e34; }
+.pdf-scroll-root, .epub-viewport { width: 100%; height: 100%; overflow: auto; }
+.pdf-scroll-root { padding: 14px; background: #eeede7; }
+.pdf-page-shell { display: flex; width: 100%; justify-content: center; margin: 0 auto 14px; }
+.pdf-page-content {
+  position: relative;
+  flex: 0 0 auto;
+  background: #fff;
+  box-shadow: 0 1px 6px #25251f20;
+}
+.pdf-page-content canvas { display: block; }
+.pdf-page-content .textLayer { position: absolute; inset: 0; }
+.pdf-page-skeleton { width: 100%; min-height: 420px; background: #fff; }
+.epub-viewport { width: 100%; height: 100%; padding: 12px; overflow-x: hidden; overflow-y: auto; background: #fff; }
+.epub-host { width: 100%; height: 100%; overflow: hidden; }
+
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: #85867e;
+  font-size: 10px;
+}
+
+.footer button {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 9px;
+  border: 1px solid #deddd6;
+  border-radius: 8px;
+  background: #fbfaf7;
+  color: #35362f;
+  cursor: pointer;
+  font-size: 10px;
+  -webkit-app-region: no-drag;
+}
+
+.footer button:hover { background: #fff; }
+
+kbd {
+  padding: 3px 5px;
+  border: 1px solid #e4e2db;
+  border-radius: 5px;
+  background: #f1f0ea;
+  color: #73756d;
+  font-family: inherit;
+  font-size: 9px;
+}
