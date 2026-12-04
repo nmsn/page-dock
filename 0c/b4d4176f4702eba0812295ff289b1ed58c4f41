@@ -1,0 +1,42 @@
+src/reader/ReaderView.tsx
+  s_8ee1eec4e3eb2f::t_8cf13b318f51e2 171-172
+  s_8ee1eec4e3eb2f::t_bc58de4cb15838 346-373
+  s_8ee1eec4e3eb2f::t_4d930a715b40dd 547-551
+  s_8ee1eec4e3eb2f::t_89ee7384771a60 305,597-603
+  s_8ee1eec4e3eb2f::t_b7638b828c59f9 245-246,255-256
+  s_8ee1eec4e3eb2f::t_731b50bd929482 282,284
+  s_8ee1eec4e3eb2f::t_5085bc5854313b 69-70
+  s_8ee1eec4e3eb2f::t_e8f26394642bdd 24-30
+  s_8ee1eec4e3eb2f::t_d8e01512d6e562 202-216
+  s_8ee1eec4e3eb2f::t_a050017da6521a 306-319
+  s_8ee1eec4e3eb2f::t_9686a23fbfc862 520-521,526-527
+  s_8ee1eec4e3eb2f::t_4337f5b2a5ee9f 31-63
+  s_8ee1eec4e3eb2f::t_8db06350f0d38a 95-98,100-103
+  s_8ee1eec4e3eb2f::t_cf8db89c1ae6fb 1
+  s_8ee1eec4e3eb2f::t_fc9eb036293624 532,534
+  s_8ee1eec4e3eb2f::t_70bd956601d9b2 130-131
+  s_8ee1eec4e3eb2f::t_ed86a2808f0270 99
+  s_8ee1eec4e3eb2f::t_05a05f50a71059 268-269,274-275
+src/style.css
+  s_8ee1eec4e3eb2f::t_765718ffccf4d8 222-233
+docs/technical-plan.md
+  s_8ee1eec4e3eb2f::t_936ef225dbf1d4 356
+README.md
+  s_8ee1eec4e3eb2f::t_297063081e5462 20
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "0cb4d4176f4702eba0812295ff289b1ed58c4f41",
+  "prompts": {},
+  "sessions": {
+    "s_8ee1eec4e3eb2f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "441f0278-d382-49c9-a590-a040ab2073b9",
+        "model": "codex/gpt-6-luna"
+      },
+      "human_author": "nmsn <136696700@qq.com>"
+    }
+  }
+}
