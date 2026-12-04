@@ -1,0 +1,88 @@
+src/main.tsx
+  s_8ee1eec4e3eb2f::t_b3a44119a77060 7
+  s_8ee1eec4e3eb2f::t_1ff578f8a05ca2 1
+  s_8ee1eec4e3eb2f::t_ca11a88f44026e 9
+  s_8ee1eec4e3eb2f::t_ee2a23715913fe 2-6,8,10
+src/App.tsx
+  s_8ee1eec4e3eb2f::t_533bd1375de5b2 24-25
+  s_8ee1eec4e3eb2f::t_62b5eb546afea9 1,3-23,26-28,30-40
+  s_8ee1eec4e3eb2f::t_987654be88dcab 2
+  s_8ee1eec4e3eb2f::t_e09de11d13efb5 29
+docs/technical-plan.md
+  s_8ee1eec4e3eb2f::t_06cbbcee7098b8 381
+  s_8ee1eec4e3eb2f::t_e5a7348d9b1cfd 81-90
+  s_8ee1eec4e3eb2f::t_ace918c856d279 57
+  s_8ee1eec4e3eb2f::t_88a0b091df8df5 387
+  s_8ee1eec4e3eb2f::t_c334675d91fc75 47-48
+  s_8ee1eec4e3eb2f::t_ca57dd2437a8af 342-344
+  s_8ee1eec4e3eb2f::t_042b8b41a43b9a 63-64
+  s_8ee1eec4e3eb2f::t_7267daa063e08a 3
+  s_8ee1eec4e3eb2f::t_f5fb3829221823 1-2
+  s_8ee1eec4e3eb2f::t_42366244e796b7 4-6,44-46
+  s_8ee1eec4e3eb2f::t_cd6a600c23a4f7 49-51,54-56
+  s_8ee1eec4e3eb2f::t_1b26ec1bd35e52 58-62
+  s_8ee1eec4e3eb2f::t_ba2c349d0eb89f 65-67,78-80
+  s_8ee1eec4e3eb2f::t_b0d924be2a7c7a 91-93,339-341
+  s_8ee1eec4e3eb2f::t_0aa2d1ea025d5c 345-347,378-380
+  s_8ee1eec4e3eb2f::t_f04feb37608289 382-386
+  s_8ee1eec4e3eb2f::t_51501f4ec407fc 388-390
+src/global.d.ts
+  s_8ee1eec4e3eb2f::t_acbb06fd2b3405 4
+  s_8ee1eec4e3eb2f::t_ed960c3e3dd5bb 1-3,5-13
+index.html
+  s_8ee1eec4e3eb2f::t_6b305832f84048 7-8,10
+  s_8ee1eec4e3eb2f::t_843bd51150767b 9
+  s_8ee1eec4e3eb2f::t_cfed5c0062dffb 1-6,11-17
+electron/main.cjs
+  s_8ee1eec4e3eb2f::t_7f66d37c6c1a72 1,3-10,12-16,20-22,25-49,54-70,72-98
+  s_8ee1eec4e3eb2f::t_d0be7455cd557a 2,23-24,50-53
+  s_8ee1eec4e3eb2f::t_c8687416dfefc7 11,17-19,71
+src/shared/readerAdapter.ts
+  s_8ee1eec4e3eb2f::t_9b80776f6b943e 1-12
+electron/preload.cjs
+  s_8ee1eec4e3eb2f::t_3bf1bc5616e283 1-15
+docs/decisions/001-rendering-engine.md
+  s_8ee1eec4e3eb2f::t_bffbd38c8076a5 1-55
+package.json
+  s_8ee1eec4e3eb2f::t_e3e43f5614737a 1-4,6-32
+  s_8ee1eec4e3eb2f::t_399e69d7c7820c 5
+README.md
+  s_8ee1eec4e3eb2f::t_17ef60c5003623 1-4,6-19,21-24
+  s_8ee1eec4e3eb2f::t_733400f4f39d62 5
+  s_8ee1eec4e3eb2f::t_74f7997a3e9597 20
+vite.config.ts
+  s_8ee1eec4e3eb2f::t_0f947e5f514b2a 1-16
+src/vite-env.d.ts
+  s_8ee1eec4e3eb2f::t_5bc5d08e972458 1
+src/style.css
+  s_8ee1eec4e3eb2f::t_f7bc5c500cb983 130
+  s_8ee1eec4e3eb2f::t_8eba986fe7fb0e 207-208
+  s_8ee1eec4e3eb2f::t_6b54133ae95754 2
+  s_8ee1eec4e3eb2f::t_6621f64f268d3b 1,3-22,25-129,210-243
+  s_8ee1eec4e3eb2f::t_650647f36d5e22 23-24
+  s_8ee1eec4e3eb2f::t_0a49e972597a41 131-206,209
+tsconfig.json
+  s_8ee1eec4e3eb2f::t_c1076691d6125a 1-22
+.gitignore
+  s_8ee1eec4e3eb2f::t_5e3ffa6107eef2 1-8
+package-lock.json
+  s_8ee1eec4e3eb2f::t_b9643c2a2860dc 1-2783
+src/reader/ReaderView.tsx
+  s_8ee1eec4e3eb2f::t_1cd313a7bab8a1 1-321
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "03699cf5cb4f3ac671c71e9130b3275b6735c26f",
+  "prompts": {},
+  "sessions": {
+    "s_8ee1eec4e3eb2f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "441f0278-d382-49c9-a590-a040ab2073b9",
+        "model": "codex/gpt-6-luna"
+      },
+      "human_author": "nmsn <136696700@qq.com>"
+    }
+  }
+}
