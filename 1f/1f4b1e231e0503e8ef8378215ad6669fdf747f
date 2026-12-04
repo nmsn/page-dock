@@ -1,0 +1,64 @@
+electron/database.cjs
+  s_8ee1eec4e3eb2f::t_75d4c421b689df 170
+  s_8ee1eec4e3eb2f::t_f2955696feb067 184
+  s_8ee1eec4e3eb2f::t_e0ad2322118627 82-114
+  s_8ee1eec4e3eb2f::t_c9dc839e3735c0 152
+  s_8ee1eec4e3eb2f::t_af997b298e1884 182
+  s_8ee1eec4e3eb2f::t_c1f90cc0db2c38 78-81
+  s_8ee1eec4e3eb2f::t_4e7951955c005c 46
+  s_8ee1eec4e3eb2f::t_2ef87e1c561113 1-45,47-77,115-151,153-169,171-181,183,185-237
+src/global.d.ts
+  s_8ee1eec4e3eb2f::t_2d75a67453bb83 46
+  s_8ee1eec4e3eb2f::t_f99856fe7675a0 8-37,42-45,47-51
+src/style.css
+  s_8ee1eec4e3eb2f::t_85c16fac7e6919 281-282
+  s_8ee1eec4e3eb2f::t_09c1799bfbeabb 88-123,125,128-136,138,140-145,147-161,163-164,166-185,187,189-190
+src/App.tsx
+  s_8ee1eec4e3eb2f::t_28808720f9bf0e 2,6-10,39-47
+electron/main.cjs
+  s_8ee1eec4e3eb2f::t_433e751695ad46 228,250-251,274,278-279,352-359,376-379
+  s_8ee1eec4e3eb2f::t_54f931226e4c2c 326-345
+  s_8ee1eec4e3eb2f::t_c355881c12e5e6 3-4,12-13,15,33-48,86,158,164-187,191,199,204,230-234,236-244,246-249,252-273,275-277,290-291,295-325,346-351,360,362-374,380,391-392,398-399,403
+  s_8ee1eec4e3eb2f::t_90461cd1ea198c 361
+src/reader/ReaderView.tsx
+  s_8ee1eec4e3eb2f::t_9020638e1b70b4 16-17
+  s_8ee1eec4e3eb2f::t_0943d620ddbd97 42
+  s_8ee1eec4e3eb2f::t_9e5add449679d8 30-41,43-48,50-70
+  s_8ee1eec4e3eb2f::t_0035606f7d8270 132
+  s_8ee1eec4e3eb2f::t_fd56cb5a88adaf 49
+src/library/LibraryView.tsx
+  s_8ee1eec4e3eb2f::t_13a4b129d077e1 41
+  s_8ee1eec4e3eb2f::t_ac7e8f553151ba 181-184,186
+  s_8ee1eec4e3eb2f::t_341f2ad2b794b2 79-92
+  s_8ee1eec4e3eb2f::t_b3956712667ca2 195
+  s_8ee1eec4e3eb2f::t_c6f8bfab65180a 1-40,42-78,93-180,185,187-194,196-199
+package.json
+  s_8ee1eec4e3eb2f::t_38baa188a168f4 14-15
+  s_8ee1eec4e3eb2f::t_05e2ec42689b28 18,25
+electron/preload.cjs
+  s_8ee1eec4e3eb2f::t_5bef53a83346dc 41
+  s_8ee1eec4e3eb2f::t_90ea3be1b83606 3-9,11-16,25-33,37-40,42-46
+  s_8ee1eec4e3eb2f::t_0389cc9383db8b 10
+README.md
+  s_8ee1eec4e3eb2f::t_45f749e05b8b79 20
+docs/technical-plan.md
+  s_8ee1eec4e3eb2f::t_845e7b7eeb83bc 346,348,350,352,354,356
+package-lock.json
+  s_8ee1eec4e3eb2f::t_4ad87e5117a512 10,12,19,64-84,139-174,1174-1183,1242-1253,1281-1290,1382-1396,1654-1660,1907-1913,2290-2312,2363-2481,2488-2497,2565-2574,2612-2624,2716-2738,2830-2846,3044-3059,3106-3115
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "1f1f4b1e231e0503e8ef8378215ad6669fdf747f",
+  "prompts": {},
+  "sessions": {
+    "s_8ee1eec4e3eb2f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "441f0278-d382-49c9-a590-a040ab2073b9",
+        "model": "codex/gpt-6-luna"
+      },
+      "human_author": "nmsn <136696700@qq.com>"
+    }
+  }
+}
