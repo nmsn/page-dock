@@ -219,6 +219,18 @@ h1 {
 
 .reader-toolbar button:hover { background: #fff; }
 .file-input { display: none; }
+.reader-toc-select {
+  max-width: 108px;
+  min-height: 30px;
+  padding: 4px 7px;
+  border: 1px solid #deddd6;
+  border-radius: 8px;
+  background: #fbfaf7;
+  color: #35362f;
+  font: inherit;
+  font-size: 10px;
+  text-overflow: ellipsis;
+}
 .document-title {
   min-width: 0;
   flex: 1;

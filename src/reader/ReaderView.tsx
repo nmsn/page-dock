@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ChangeEvent } from "react";
 import ePub, { type Book, type Rendition } from "epubjs";
 import {
   GlobalWorkerOptions,
@@ -21,11 +21,53 @@ type OpenDocument = {
   locator?: PageDockReaderLocator | null;
 };
 
+type ReaderNavigationItem = {
+  format: "PDF" | "EPUB";
+  label: string;
+  depth: number;
+  target: string | unknown[];
+};
+
+type EpubNavigationNode = {
+  label: string;
+  href: string;
+  subitems?: EpubNavigationNode[];
+};
+
+type PdfOutlineNode = {
+  title: string;
+  dest: string | unknown[] | null;
+  url?: string | null;
+  items?: PdfOutlineNode[];
+};
+
+const flattenEpubNavigation = (
+  items: EpubNavigationNode[],
+  depth = 0,
+): ReaderNavigationItem[] => items.flatMap((item) => [
+  ...(item.href
+    ? [{ format: "EPUB" as const, label: item.label || item.href, target: item.href, depth }]
+    : []),
+  ...flattenEpubNavigation(item.subitems || [], depth + 1),
+]);
+
+const flattenPdfOutline = (
+  items: PdfOutlineNode[],
+  depth = 0,
+): ReaderNavigationItem[] => items.flatMap((item) => [
+  ...(item.dest
+    ? [{ format: "PDF" as const, label: item.title, target: item.dest, depth }]
+    : []),
+  ...flattenPdfOutline(item.items || [], depth + 1),
+]);
+
 export default function ReaderView() {
   const [document, setDocument] = useState<OpenDocument | null>(null);
   const [zoom, setZoom] = useState(1);
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const [navigationItems, setNavigationItems] = useState<ReaderNavigationItem[]>([]);
+  const [navigationRequest, setNavigationRequest] = useState<ReaderNavigationItem | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const pendingPositionRef = useRef<{
     bookId: string;
@@ -49,6 +91,15 @@ export default function ReaderView() {
       }
     }, 350);
   }, [document?.id]);
+
+  const handleNavigationItems = useCallback((items: ReaderNavigationItem[]) => {
+    setNavigationItems(items);
+  }, []);
+
+  const handleNavigationRequest = (event: ChangeEvent<HTMLSelectElement>) => {
+    const item = navigationItems[Number(event.target.value)];
+    if (item) setNavigationRequest(item);
+  };
 
   useEffect(() => () => {
     if (positionTimerRef.current) clearTimeout(positionTimerRef.current);
@@ -76,6 +127,8 @@ export default function ReaderView() {
           return;
         }
         const data = payload.data;
+        setNavigationItems([]);
+        setNavigationRequest(null);
         setDocument({
           id: payload.book.id,
           path: payload.book.path,
@@ -115,6 +168,8 @@ export default function ReaderView() {
     setZoom(1);
     try {
       const buffer = await file.arrayBuffer();
+      setNavigationItems([]);
+      setNavigationRequest(null);
       setDocument({
         name: file.name,
         format: extension.toUpperCase() as OpenDocument["format"],
@@ -144,6 +199,21 @@ export default function ReaderView() {
           accept=".pdf,.epub,application/pdf,application/epub+zip"
           onChange={(event) => void handleOpenFile(event.target.files?.[0])}
         />
+        {navigationItems.length > 0 && (
+          <select
+            className="reader-toc-select"
+            aria-label="目录"
+            value=""
+            onChange={handleNavigationRequest}
+          >
+            <option value="">目录</option>
+            {navigationItems.map((item, index) => (
+              <option key={`${item.label}-${index}`} value={index}>
+                {`${"　".repeat(item.depth)}${item.label}`}
+              </option>
+            ))}
+          </select>
+        )}
         {document && (
           <>
             <span className="document-title" title={document.name}>{document.name}</span>
@@ -172,6 +242,8 @@ export default function ReaderView() {
             document={document}
             zoom={zoom}
             onPosition={queuePositionSave}
+            onNavigationItems={handleNavigationItems}
+            navigationRequest={navigationRequest}
           />
         )}
         {document?.format === "EPUB" && (
@@ -180,6 +252,8 @@ export default function ReaderView() {
             document={document}
             zoom={zoom}
             onPosition={queuePositionSave}
+            onNavigationItems={handleNavigationItems}
+            navigationRequest={navigationRequest}
           />
         )}
       </div>
@@ -191,17 +265,23 @@ function PdfDocumentView({
   document,
   zoom,
   onPosition,
+  onNavigationItems,
+  navigationRequest,
 }: {
   document: OpenDocument;
   zoom: number;
   onPosition: (locator: PageDockReaderLocator) => void;
+  onNavigationItems: (items: ReaderNavigationItem[]) => void;
+  navigationRequest: ReaderNavigationItem | null;
 }) {
   const [pdf, setPdf] = useState<PDFDocumentProxy | null>(null);
   const [error, setError] = useState("");
   const [viewportWidth, setViewportWidth] = useState(0);
   const scrollRootRef = useRef<HTMLDivElement>(null);
   const onPositionRef = useRef(onPosition);
+  const onNavigationItemsRef = useRef(onNavigationItems);
   onPositionRef.current = onPosition;
+  onNavigationItemsRef.current = onNavigationItems;
 
   useEffect(() => {
     const task = getDocument({ data: new Uint8Array(document.buffer.slice(0)) });
@@ -221,6 +301,21 @@ function PdfDocumentView({
       void task.destroy();
     };
   }, [document]);
+
+  useEffect(() => {
+    if (!pdf) return;
+    let isActive = true;
+    pdf.getOutline().then((outline) => {
+      if (isActive) {
+        onNavigationItemsRef.current(flattenPdfOutline((outline || []) as PdfOutlineNode[]));
+      }
+    }).catch(() => {
+      if (isActive) onNavigationItemsRef.current([]);
+    });
+    return () => {
+      isActive = false;
+    };
+  }, [pdf]);
 
   useEffect(() => {
     const root = scrollRootRef.current;
@@ -247,6 +342,34 @@ function PdfDocumentView({
     }, 160);
     return () => clearTimeout(timer);
   }, [document, pdf]);
+
+  useEffect(() => {
+    if (!pdf || navigationRequest?.format !== "PDF") return;
+    let isActive = true;
+    void (async () => {
+      const destination = typeof navigationRequest.target === "string"
+        ? await pdf.getDestination(navigationRequest.target)
+        : navigationRequest.target;
+      const pageReference = destination?.[0];
+      if (pageReference === undefined || pageReference === null) return;
+      const pageIndex = typeof pageReference === "number"
+        ? pageReference
+        : await pdf.getPageIndex(pageReference as Parameters<PDFDocumentProxy["getPageIndex"]>[0]);
+      if (!isActive) return;
+      const root = scrollRootRef.current;
+      const target = root?.querySelector<HTMLElement>(`[data-page-number="${pageIndex + 1}"]`);
+      if (!root || !target) return;
+      root.scrollTo({
+        top: root.scrollTop + target.getBoundingClientRect().top - root.getBoundingClientRect().top - 14,
+        behavior: "smooth",
+      });
+    })().catch((cause: unknown) => {
+      if (isActive) console.error("Could not navigate to PDF outline item:", cause);
+    });
+    return () => {
+      isActive = false;
+    };
+  }, [navigationRequest, pdf]);
 
   const handleScroll = () => {
     const root = scrollRootRef.current;
@@ -394,15 +517,21 @@ function EpubDocumentView({
   document,
   zoom,
   onPosition,
+  onNavigationItems,
+  navigationRequest,
 }: {
   document: OpenDocument;
   zoom: number;
   onPosition: (locator: PageDockReaderLocator) => void;
+  onNavigationItems: (items: ReaderNavigationItem[]) => void;
+  navigationRequest: ReaderNavigationItem | null;
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const renditionRef = useRef<Rendition | null>(null);
   const onPositionRef = useRef(onPosition);
+  const onNavigationItemsRef = useRef(onNavigationItems);
   onPositionRef.current = onPosition;
+  onNavigationItemsRef.current = onNavigationItems;
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -415,6 +544,11 @@ function EpubDocumentView({
 
     try {
       book = ePub(document.buffer);
+      void book.loaded.navigation.then((navigation) => {
+        if (isActive) onNavigationItemsRef.current(flattenEpubNavigation(navigation.toc));
+      }).catch(() => {
+        if (isActive) onNavigationItemsRef.current([]);
+      });
       const rendition = book.renderTo(host, {
         width: "100%",
         height: "100%",
@@ -459,6 +593,13 @@ function EpubDocumentView({
   useEffect(() => {
     renditionRef.current?.themes.fontSize(`${Math.round(100 * zoom)}%`);
   }, [zoom]);
+
+  useEffect(() => {
+    if (navigationRequest?.format !== "EPUB") return;
+    void renditionRef.current?.display(String(navigationRequest.target)).catch((cause: unknown) => {
+      setError(cause instanceof Error ? cause.message : "无法跳转到章节。");
+    });
+  }, [navigationRequest]);
 
   return (
     <div className="epub-viewport">

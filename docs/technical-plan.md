@@ -353,7 +353,7 @@ SQLite 文件放在 Electron `app.getPath("userData")` 下。原始 PDF/EPUB 不
 
 ### 阶段 3：PDF 与 EPUB 阅读（基础 renderer 和位置保存已接入）
 
-已接入 PDF.js 页面滚动/适宽/text layer、epubjs 可重排连续滚动，以及 SQLite locator 保存/恢复。EPUB 位置恢复已用样本做过运行验证；PDF 页码/偏移保存路径已实现，仍需运行样本验证。后续实现目录、搜索 UI、renderer adapter 接口接线、长文档虚拟化和缓存释放。
+已接入 PDF.js 页面滚动/适宽/text layer、epubjs 可重排连续滚动、SQLite locator 保存/恢复，以及 EPUB navigation/PDF outline 目录跳转。EPUB 位置恢复和目录跳转已用样本运行验证；PDF 页码/偏移路径与 outline 跳转已实现，仍需样本验证。后续实现文内搜索、renderer adapter 接口接线、长文档虚拟化和缓存释放。
 
 ### 阶段 4：OCR
 
