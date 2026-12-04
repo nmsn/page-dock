@@ -1,0 +1,72 @@
+electron/database.cjs
+  s_8ee1eec4e3eb2f::t_13d20d7ae2ff4f 40-50
+  s_8ee1eec4e3eb2f::t_3548a40762a901 243-273
+src/reader/ReaderView.tsx
+  s_8ee1eec4e3eb2f::t_4fc331d4c7034c 191
+  s_8ee1eec4e3eb2f::t_e13e43f83afdd8 117-119,121-123,127-130
+  s_8ee1eec4e3eb2f::t_694747266e25d2 79
+  s_8ee1eec4e3eb2f::t_189a5435d0525c 239-244
+  s_8ee1eec4e3eb2f::t_e62f0ea8757a9d 578
+  s_8ee1eec4e3eb2f::t_4250617aba1888 131-136
+  s_8ee1eec4e3eb2f::t_0b9024d31de333 76-78,81-83
+  s_8ee1eec4e3eb2f::t_16c8d9a52d6e3b 452-454,458-460
+  s_8ee1eec4e3eb2f::t_4591ca2f3ab179 554-555
+  s_8ee1eec4e3eb2f::t_ad1c379daafa53 650
+  s_8ee1eec4e3eb2f::t_4dc5664d45d975 684
+  s_8ee1eec4e3eb2f::t_862bde2cdcf5c5 188-190,193
+  s_8ee1eec4e3eb2f::t_19fed85bad86a3 120,124-125
+  s_8ee1eec4e3eb2f::t_6de16811909382 192
+  s_8ee1eec4e3eb2f::t_a6d7b1dcc0b84a 419-420,422-426,436-437,439-443
+  s_8ee1eec4e3eb2f::t_8d57f33593a1bd 438
+  s_8ee1eec4e3eb2f::t_d80fd91b27b56c 496
+  s_8ee1eec4e3eb2f::t_6d913ee4b90427 384
+  s_8ee1eec4e3eb2f::t_f3df2165dab1ce 806-826
+  s_8ee1eec4e3eb2f::t_e2776af3c48019 335-362
+  s_8ee1eec4e3eb2f::t_d920f13e0891cc 497-540
+  s_8ee1eec4e3eb2f::t_85eeef5468f0be 80
+  s_8ee1eec4e3eb2f::t_386db8db8aab8d 698,706
+  s_8ee1eec4e3eb2f::t_a03df7d4ba723b 421
+  s_8ee1eec4e3eb2f::t_f8c5af570c8cfc 126
+  s_8ee1eec4e3eb2f::t_d0ba7816349fa3 657-671
+  s_8ee1eec4e3eb2f::t_c555690cae1742 382-383,385-389
+src/style.css
+  s_8ee1eec4e3eb2f::t_fdf9486e683334 273-299
+README.md
+  s_8ee1eec4e3eb2f::t_27fbdf15043c9c 12
+  s_8ee1eec4e3eb2f::t_d456f171d77778 21
+src/global.d.ts
+  s_8ee1eec4e3eb2f::t_20d32723dd6159 43-56
+  s_8ee1eec4e3eb2f::t_1531a0d1d844dd 71
+electron/preload.cjs
+  s_8ee1eec4e3eb2f::t_d7b8c167296781 16
+  s_8ee1eec4e3eb2f::t_8a89aad9730359 49
+package.json
+  s_8ee1eec4e3eb2f::t_7c85529477a814 13-15
+native/vision-ocr/main.swift
+  s_8ee1eec4e3eb2f::t_8a204828c1c885 1-90
+.gitignore
+  s_8ee1eec4e3eb2f::t_9f4548cd185c99 4
+docs/technical-plan.md
+  s_8ee1eec4e3eb2f::t_c4305152a2bd01 358,360
+electron/main.cjs
+  s_8ee1eec4e3eb2f::t_1af0c7f0657ab0 505-509
+  s_8ee1eec4e3eb2f::t_fc42afbdacb75c 9-11
+  s_8ee1eec4e3eb2f::t_526c0eb9522b72 3-6
+  s_8ee1eec4e3eb2f::t_13acf5dfcee0e2 295-363
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "f860b4c3725136ffc3d4362b36410dbaae55b3af",
+  "prompts": {},
+  "sessions": {
+    "s_8ee1eec4e3eb2f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "441f0278-d382-49c9-a590-a040ab2073b9",
+        "model": "unknown"
+      },
+      "human_author": "nmsn <136696700@qq.com>"
+    }
+  }
+}
