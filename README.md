@@ -9,6 +9,7 @@ The first milestone targets Apple Silicon and local development. The initial rea
 - macOS on Apple Silicon
 - Node.js 22.12 or newer
 - npm
+- Xcode Command Line Tools (Swift compiler, to build the Vision OCR helper)
 
 ## Development
 
@@ -17,7 +18,7 @@ npm install
 npm run dev
 ```
 
-The current development app has a local library window and a separate resizable, always-on-top reader. Add PDF/EPUB files directly or recursively scan folders and refresh them manually; missing files can be re-linked. PDF pages use width fitting and a selectable text layer; EPUB content reflows and scrolls. Drag the reader near a display corner to snap it; size and corner are saved. Reading position is saved for books in the local library, and the reader toolbar can jump through EPUB navigation and PDF outline entries. `Option+Shift+R` toggles visibility. Search covers native PDF text and EPUB chapters; local OCR for scanned PDFs remains to be implemented.
+The current development app has a local library window and a separate resizable, always-on-top reader. Add PDF/EPUB files directly or recursively scan folders and refresh them manually; missing files can be re-linked. PDF pages use width fitting and a selectable text layer; EPUB content reflows and scrolls. Drag the reader near a display corner to snap it; size and corner are saved. Reading position is saved for books in the local library, and the reader toolbar can jump through EPUB navigation and PDF outline entries. `Option+Shift+R` toggles visibility. Search covers native PDF text and EPUB chapters. For library PDFs, run local Apple Vision OCR on the current page; recognized text is selectable/searchable, cached, and available in a reflow view.
 
 ## License
 

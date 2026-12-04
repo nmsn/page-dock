@@ -1,6 +1,7 @@
 node_modules/
 dist/
 release/
+native/vision-ocr/build/
 .DS_Store
 *.log
 .env

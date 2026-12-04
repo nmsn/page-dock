@@ -10,7 +10,9 @@
   },
   "scripts": {
     "dev": "concurrently -k -s first \"vite --host 127.0.0.1\" \"wait-on http://127.0.0.1:5173 && electron .\"",
-    "build": "tsc --noEmit && vite build",
+    "predev": "npm run build:ocr",
+    "build:ocr": "mkdir -p native/vision-ocr/build && swiftc -O -framework Vision -framework AppKit -framework ImageIO -o native/vision-ocr/build/page-dock-ocr native/vision-ocr/main.swift",
+    "build": "npm run build:ocr && tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
     "postinstall": "electron-rebuild -f -w better-sqlite3"
   },

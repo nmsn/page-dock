@@ -1,7 +1,14 @@
 const fs = require("node:fs");
 const path = require("node:path");
+const os = require("node:os");
+const { randomUUID } = require("node:crypto");
+const { execFile } = require("node:child_process");
+const { promisify } = require("node:util");
 const { app, BrowserWindow, dialog, globalShortcut, ipcMain, screen } = require("electron");
 const LibraryDatabase = require("./database.cjs");
+const execFileAsync = promisify(execFile);
+const OCR_LANGUAGE_MODES = new Set(["zh-Hans", "en-US", "mixed"]);
+const OCR_ENGINE_VERSION = "vision-1";
 
 const DEV_SERVER_URL = "http://127.0.0.1:5173";
 const DEFAULT_TOGGLE_SHORTCUT = "Alt+Shift+R";
@@ -285,6 +292,75 @@ const readCurrentBook = async () => {
   }
 };
 
+const normalizeOcrResponse = (raw) => {
+  if (!raw || typeof raw !== "object" || !Array.isArray(raw.lines) || raw.lines.length > 5000) {
+    throw new Error("OCR helper returned an invalid response.");
+  }
+  const lines = raw.lines.flatMap((line) => {
+    if (!line || typeof line.text !== "string" || line.text.length === 0 || line.text.length > 4096) {
+      return [];
+    }
+    const box = line.boundingBox;
+    if (!box || ![box.x, box.y, box.width, box.height].every(Number.isFinite)) return [];
+    const x = Math.min(1, Math.max(0, box.x));
+    const y = Math.min(1, Math.max(0, box.y));
+    const width = Math.min(1 - x, Math.max(0, box.width));
+    const height = Math.min(1 - y, Math.max(0, box.height));
+    return [{
+      text: line.text,
+      confidence: Number.isFinite(line.confidence)
+        ? Math.min(1, Math.max(0, line.confidence))
+        : 0,
+      boundingBox: { x, y, width, height },
+    }];
+  });
+  return { text: lines.map((line) => line.text).join("\n"), lines };
+};
+
+const runVisionOcr = async (request) => {
+  if (process.platform !== "darwin") throw new Error("Local Vision OCR is only available on macOS.");
+  if (!request || typeof request !== "object") throw new TypeError("Invalid OCR request.");
+  const { bookId, page, language, imageData } = request;
+  if (typeof bookId !== "string" || bookId !== activeBookId) throw new TypeError("Invalid OCR book identifier.");
+  if (!Number.isSafeInteger(page) || page < 1 || page > 100000) throw new TypeError("Invalid OCR page number.");
+  if (!OCR_LANGUAGE_MODES.has(language)) throw new TypeError("Unsupported OCR language.");
+  if (!(imageData instanceof Uint8Array) || imageData.byteLength < 16 || imageData.byteLength > 20 * 1024 * 1024) {
+    throw new TypeError("Invalid OCR image payload.");
+  }
+
+  const book = database.getBook(bookId);
+  if (!book || book.format !== "PDF" || book.availability !== "available") {
+    throw new Error("OCR requires an available PDF in the local library.");
+  }
+  const stat = await fs.promises.stat(book.path);
+  const fileVersion = `${stat.size}:${Math.floor(stat.mtimeMs)}`;
+  const cached = database.getOcrPageCache(bookId, page, language, fileVersion, OCR_ENGINE_VERSION);
+  if (cached) return { ...cached, cached: true };
+
+  const signature = Buffer.from(imageData.buffer, imageData.byteOffset, imageData.byteLength);
+  const isPng = signature.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
+  const isJpeg = signature[0] === 255 && signature[1] === 216 && signature[2] === 255;
+  if (!isPng && !isJpeg) throw new TypeError("OCR input must be a PNG or JPEG image.");
+
+  const helperPath = app.isPackaged
+    ? path.join(process.resourcesPath, "native/vision-ocr/page-dock-ocr")
+    : path.join(app.getAppPath(), "native/vision-ocr/build/page-dock-ocr");
+  if (!fs.existsSync(helperPath)) throw new Error("Vision OCR helper is missing; run npm run build:ocr.");
+  const tempPath = path.join(os.tmpdir(), `page-dock-ocr-${process.pid}-${randomUUID()}.${isPng ? "png" : "jpg"}`);
+  try {
+    await fs.promises.writeFile(tempPath, signature, { mode: 0o600 });
+    const { stdout } = await execFileAsync(helperPath, [tempPath, language], {
+      timeout: 120000,
+      maxBuffer: 5 * 1024 * 1024,
+    });
+    const result = normalizeOcrResponse(JSON.parse(stdout));
+    database.saveOcrPageCache(bookId, page, language, fileVersion, OCR_ENGINE_VERSION, result);
+    return { ...result, cached: false };
+  } finally {
+    await fs.promises.rm(tempPath, { force: true }).catch(() => {});
+  }
+};
+
 const normalizeLocator = (book, locator) => {
   if (!locator || typeof locator !== "object" || Array.isArray(locator)) {
     throw new TypeError("Invalid reading position.");
@@ -424,6 +500,11 @@ ipcMain.handle("reader:save-position", (event, bookId, locator) => {
   const book = database.getBook(bookId);
   if (!book) throw new Error("Book not found in the library.");
   database.savePosition(bookId, normalizeLocator(book, locator));
+});
+
+ipcMain.handle("reader:run-ocr", (event, request) => {
+  assertReaderSender(event);
+  return runVisionOcr(request);
 });
 
 app.whenReady().then(() => {

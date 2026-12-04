@@ -37,6 +37,17 @@ class LibraryDatabase {
         locatorJson TEXT NOT NULL,
         updatedAt INTEGER NOT NULL
       );
+      CREATE TABLE IF NOT EXISTS ocr_page_cache (
+        bookId TEXT NOT NULL REFERENCES books(id) ON DELETE CASCADE,
+        page INTEGER NOT NULL,
+        language TEXT NOT NULL,
+        fileVersion TEXT NOT NULL,
+        engineVersion TEXT NOT NULL,
+        text TEXT NOT NULL,
+        linesJson TEXT NOT NULL,
+        createdAt INTEGER NOT NULL,
+        PRIMARY KEY (bookId, page, language, fileVersion, engineVersion)
+      );
     `);
 
     this.upsertBook = this.db.prepare(`
@@ -227,6 +238,37 @@ class LibraryDatabase {
     } catch {
       return null;
     }
+  }
+
+  getOcrPageCache(bookId, page, language, fileVersion, engineVersion) {
+    const row = this.db.prepare(`
+      SELECT text, linesJson FROM ocr_page_cache
+      WHERE bookId = ? AND page = ? AND language = ? AND fileVersion = ? AND engineVersion = ?
+    `).get(bookId, page, language, fileVersion, engineVersion);
+    if (!row) return null;
+    try {
+      return { text: row.text, lines: JSON.parse(row.linesJson) };
+    } catch {
+      return null;
+    }
+  }
+
+  saveOcrPageCache(bookId, page, language, fileVersion, engineVersion, result) {
+    this.db.prepare(`
+      INSERT INTO ocr_page_cache (bookId, page, language, fileVersion, engineVersion, text, linesJson, createdAt)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(bookId, page, language, fileVersion, engineVersion)
+      DO UPDATE SET text = excluded.text, linesJson = excluded.linesJson, createdAt = excluded.createdAt
+    `).run(
+      bookId,
+      page,
+      language,
+      fileVersion,
+      engineVersion,
+      result.text,
+      JSON.stringify(result.lines),
+      Date.now(),
+    );
   }
 
   close() {

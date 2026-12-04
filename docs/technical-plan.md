@@ -355,9 +355,9 @@ SQLite 文件放在 Electron `app.getPath("userData")` 下。原始 PDF/EPUB 不
 
 已接入 PDF.js 页面滚动/适宽/text layer、epubjs 可重排连续滚动、SQLite locator 保存/恢复、EPUB navigation/PDF outline 目录跳转，以及 PDF 原生文本和 EPUB 章节文本搜索。EPUB 位置恢复、目录跳转和两种格式的搜索已用合成样本运行验证；PDF 页码/偏移恢复与 PDF outline 仍需复杂真实文档验证。后续完成 renderer adapter 接口接线、长文档虚拟化和缓存释放。
 
-### 阶段 4：OCR
+### 阶段 4：OCR（当前页基础版已实现）
 
-实现 Swift Vision helper、单页 OCR、OCR 缓存、原版面文字 overlay、重排文本视图、页码往返定位和取消/超时。
+已实现 Swift Vision helper、当前 PDF 页手动 OCR、按文件版本/语言缓存结果、原页透明可选择文字层和已识别页面的重排视图。运行样本验证了英文识别与缓存命中。后续增加整本队列/取消、进度恢复、多语言真实扫描样本验证，以及正式安装包中的 helper 资源配置。
 
 ### 阶段 5：打磨
 

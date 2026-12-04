@@ -40,6 +40,20 @@ interface PageDockBookPayload {
   locator: PageDockReaderLocator | null;
 }
 
+type PageDockOcrLanguage = "zh-Hans" | "en-US" | "mixed";
+
+interface PageDockOcrLine {
+  text: string;
+  confidence: number;
+  boundingBox: { x: number; y: number; width: number; height: number };
+}
+
+interface PageDockOcrPage {
+  text: string;
+  lines: PageDockOcrLine[];
+  cached: boolean;
+}
+
 interface Window {
   pageDock: {
     getAppInfo: () => Promise<PageDockAppInfo>;
@@ -54,6 +68,7 @@ interface Window {
     getCurrentBook: () => Promise<PageDockBookPayload | null>;
     loadBook: (bookId: string) => Promise<PageDockBookPayload | null>;
     savePosition: (bookId: string, locator: PageDockReaderLocator) => Promise<void>;
+    runOcr: (request: { bookId: string; page: number; language: PageDockOcrLanguage; imageData: Uint8Array }) => Promise<PageDockOcrPage>;
     onBookOpen: (callback: (bookId: string) => void) => () => void;
   };
 }

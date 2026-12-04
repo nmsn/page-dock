@@ -73,6 +73,14 @@ export default function ReaderView() {
   const [searchRequestId, setSearchRequestId] = useState(0);
   const [searchResults, setSearchResults] = useState<ReaderNavigationItem[]>([]);
   const [searchStatus, setSearchStatus] = useState("");
+  const [ocrLanguage, setOcrLanguage] = useState<PageDockOcrLanguage>("zh-Hans");
+  const [ocrRequestId, setOcrRequestId] = useState(0);
+  const [currentPdfPage, setCurrentPdfPage] = useState(1);
+  const [ocrRequestPage, setOcrRequestPage] = useState(1);
+  const [isOcrRunning, setIsOcrRunning] = useState(false);
+  const [ocrProgress, setOcrProgress] = useState("");
+  const [ocrPages, setOcrPages] = useState<Record<number, PageDockOcrPage>>({});
+  const [pdfViewMode, setPdfViewMode] = useState<"page" | "reflow">("page");
   const fileInputRef = useRef<HTMLInputElement>(null);
   const pendingPositionRef = useRef<{
     bookId: string;
@@ -104,6 +112,26 @@ export default function ReaderView() {
   const handleSearchResults = useCallback((items: ReaderNavigationItem[]) => {
     setSearchResults(items);
     setSearchStatus(items.length ? `找到 ${items.length} 项` : "未找到匹配项");
+  }, []);
+
+  const handleOcrPage = useCallback((page: number, result: PageDockOcrPage) => {
+    setOcrPages((current) => ({ ...current, [page]: result }));
+    setOcrProgress(`第 ${page} 页识别完成${result.cached ? "（缓存）" : ""}`);
+    setIsOcrRunning(false);
+  }, []);
+
+  const startOcr = () => {
+    if (!document?.id || document.format !== "PDF" || isOcrRunning) return;
+    setIsOcrRunning(true);
+    setOcrRequestPage(currentPdfPage);
+    setOcrProgress(`正在识别第 ${currentPdfPage} 页…`);
+    setOcrRequestId((current) => current + 1);
+  };
+
+  const handleOcrError = useCallback((message: string) => {
+    setIsOcrRunning(false);
+    setOcrProgress("");
+    setError(message);
   }, []);
 
   const handleNavigationRequest = (event: ChangeEvent<HTMLSelectElement>) => {
@@ -157,6 +185,12 @@ export default function ReaderView() {
         setSubmittedSearchQuery("");
         setSearchResults([]);
         setSearchStatus("");
+        setOcrPages({});
+        setPdfViewMode("page");
+        setCurrentPdfPage(1);
+        setOcrRequestPage(1);
+        setIsOcrRunning(false);
+        setOcrProgress("");
         setDocument({
           id: payload.book.id,
           path: payload.book.path,
@@ -202,6 +236,12 @@ export default function ReaderView() {
       setSubmittedSearchQuery("");
       setSearchResults([]);
       setSearchStatus("");
+      setOcrPages({});
+      setPdfViewMode("page");
+      setCurrentPdfPage(1);
+      setOcrRequestPage(1);
+      setIsOcrRunning(false);
+      setOcrProgress("");
       setDocument({
         name: file.name,
         format: extension.toUpperCase() as OpenDocument["format"],
@@ -292,6 +332,34 @@ export default function ReaderView() {
         </div>
       )}
 
+      {document?.format === "PDF" && (
+        <div className="ocr-toolbar">
+          <select
+            aria-label="OCR 语言"
+            value={ocrLanguage}
+            onChange={(event) => setOcrLanguage(event.target.value as PageDockOcrLanguage)}
+          >
+            <option value="zh-Hans">简体中文</option>
+            <option value="en-US">English</option>
+            <option value="mixed">中英混合</option>
+          </select>
+          <button
+            type="button"
+            onClick={startOcr}
+            disabled={!document.id || isOcrRunning}
+            title={document.id ? "识别当前 PDF 页" : "请先从本地书库打开 PDF"}
+          >
+            {isOcrRunning ? "正在识别…" : `识别第 ${currentPdfPage} 页`}
+          </button>
+          {Object.keys(ocrPages).length > 0 && (
+            <button type="button" onClick={() => setPdfViewMode((mode) => mode === "page" ? "reflow" : "page")}>
+              {pdfViewMode === "page" ? "重排文字" : "返回原页"}
+            </button>
+          )}
+          {ocrProgress && <span className="search-status">{ocrProgress}</span>}
+        </div>
+      )}
+
       <div className="reader-stage">
         {isLoading && <div className="reader-message">正在读取文档…</div>}
         {error && <div className="reader-message error-message">{error}</div>}
@@ -311,6 +379,14 @@ export default function ReaderView() {
             searchQuery={submittedSearchQuery}
             searchRequestId={searchRequestId}
             onSearchResults={handleSearchResults}
+            ocrLanguage={ocrLanguage}
+            ocrRequestId={ocrRequestId}
+            ocrPage={ocrRequestPage}
+            ocrPages={ocrPages}
+            viewMode={pdfViewMode}
+            onOcrPage={handleOcrPage}
+            onOcrError={handleOcrError}
+            onCurrentPage={setCurrentPdfPage}
           />
         )}
         {document?.format === "EPUB" && (
@@ -340,6 +416,14 @@ function PdfDocumentView({
   searchQuery,
   searchRequestId,
   onSearchResults,
+  ocrLanguage,
+  ocrRequestId,
+  ocrPage,
+  ocrPages,
+  viewMode,
+  onOcrPage,
+  onOcrError,
+  onCurrentPage,
 }: {
   document: OpenDocument;
   zoom: number;
@@ -349,6 +433,14 @@ function PdfDocumentView({
   searchQuery: string;
   searchRequestId: number;
   onSearchResults: (items: ReaderNavigationItem[]) => void;
+  ocrLanguage: PageDockOcrLanguage;
+  ocrRequestId: number;
+  ocrPage: number;
+  ocrPages: Record<number, PageDockOcrPage>;
+  viewMode: "page" | "reflow";
+  onOcrPage: (page: number, result: PageDockOcrPage) => void;
+  onOcrError: (message: string) => void;
+  onCurrentPage: (page: number) => void;
 }) {
   const [pdf, setPdf] = useState<PDFDocumentProxy | null>(null);
   const [error, setError] = useState("");
@@ -357,9 +449,15 @@ function PdfDocumentView({
   const onPositionRef = useRef(onPosition);
   const onNavigationItemsRef = useRef(onNavigationItems);
   const onSearchResultsRef = useRef(onSearchResults);
+  const onOcrPageRef = useRef(onOcrPage);
+  const onOcrErrorRef = useRef(onOcrError);
+  const onCurrentPageRef = useRef(onCurrentPage);
   onPositionRef.current = onPosition;
   onNavigationItemsRef.current = onNavigationItems;
   onSearchResultsRef.current = onSearchResults;
+  onOcrPageRef.current = onOcrPage;
+  onOcrErrorRef.current = onOcrError;
+  onCurrentPageRef.current = onCurrentPage;
 
   useEffect(() => {
     const task = getDocument({ data: new Uint8Array(document.buffer.slice(0)) });
@@ -396,6 +494,51 @@ function PdfDocumentView({
   }, [pdf]);
 
   useEffect(() => {
+    if (!pdf || ocrRequestId === 0) return;
+    const bookId = document.id;
+    if (!bookId) {
+      onOcrErrorRef.current("请先将 PDF 加入本地书库，再使用 OCR。");
+      return;
+    }
+    let isActive = true;
+    let renderTask: ReturnType<PDFPageProxy["render"]> | undefined;
+    let canvas: HTMLCanvasElement | undefined;
+    void (async () => {
+      const page = await pdf.getPage(ocrPage);
+      const baseViewport = page.getViewport({ scale: 1 });
+      const scale = Math.min(2, 2200 / Math.max(baseViewport.width, baseViewport.height));
+      const viewport = page.getViewport({ scale });
+      canvas = window.document.createElement("canvas");
+      canvas.width = Math.ceil(viewport.width);
+      canvas.height = Math.ceil(viewport.height);
+      renderTask = page.render({ canvas, viewport });
+      await renderTask.promise;
+      if (!isActive) return;
+      const blob = await new Promise<Blob>((resolve, reject) => {
+        canvas?.toBlob((value) => value ? resolve(value) : reject(new Error("Could not encode OCR image.")), "image/png");
+      });
+      const imageData = new Uint8Array(await blob.arrayBuffer());
+      const result = await window.pageDock.runOcr({
+        bookId,
+        page: ocrPage,
+        language: ocrLanguage,
+        imageData,
+      });
+      if (isActive) onOcrPageRef.current(ocrPage, result);
+    })().catch((cause: unknown) => {
+      if (isActive) onOcrErrorRef.current(cause instanceof Error ? cause.message : "OCR 识别失败。");
+    });
+    return () => {
+      isActive = false;
+      renderTask?.cancel();
+      if (canvas) {
+        canvas.width = 0;
+        canvas.height = 0;
+      }
+    };
+  }, [document.id, ocrLanguage, ocrPage, ocrRequestId, pdf]);
+
+  useEffect(() => {
     if (!pdf || searchRequestId === 0) return;
     let isActive = true;
     void (async () => {
@@ -408,7 +551,8 @@ function PdfDocumentView({
       for (let pageNumber = 1; pageNumber <= pdf.numPages && results.length < 100; pageNumber += 1) {
         const page = await pdf.getPage(pageNumber);
         const content = await page.getTextContent();
-        const text = content.items.map((item) => ("str" in item ? item.str : "")).join(" ");
+        const nativeText = content.items.map((item) => ("str" in item ? item.str : "")).join(" ");
+        const text = `${nativeText} ${ocrPages[pageNumber]?.text || ""}`;
         const matchIndex = text.toLocaleLowerCase().indexOf(query);
         if (matchIndex >= 0) {
           const excerpt = text.slice(Math.max(0, matchIndex - 32), matchIndex + query.length + 68).replace(/\s+/g, " ").trim();
@@ -431,7 +575,7 @@ function PdfDocumentView({
     return () => {
       isActive = false;
     };
-  }, [pdf, searchQuery, searchRequestId]);
+  }, [ocrPages, pdf, searchQuery, searchRequestId]);
 
   useEffect(() => {
     const root = scrollRootRef.current;
@@ -503,12 +647,28 @@ function PdfDocumentView({
     if (!currentPage) return;
     const pageNumber = Number(currentPage.dataset.pageNumber);
     if (!Number.isSafeInteger(pageNumber) || pageNumber < 1) return;
+    onCurrentPageRef.current(pageNumber);
     const offset = Math.max(0, anchorTop - currentPage.getBoundingClientRect().top);
     onPositionRef.current({ format: "pdf", page: pageNumber, offset, zoom });
   };
 
   if (error) return <div className="reader-message error-message">{error}</div>;
   if (!pdf) return <div className="reader-message">正在解析 PDF…</div>;
+  if (viewMode === "reflow") {
+    const pages = Object.entries(ocrPages).sort(([pageA], [pageB]) => Number(pageA) - Number(pageB));
+    return (
+      <div className="ocr-reflow-root">
+        {pages.length === 0 ? (
+          <div className="reader-message">尚未识别页面。可先识别当前 PDF 页。</div>
+        ) : pages.map(([pageNumber, result]) => (
+          <article className="ocr-reflow-page" key={pageNumber}>
+            <h2>第 {pageNumber} 页</h2>
+            <p>{result.text || "未识别到文字。"}</p>
+          </article>
+        ))}
+      </div>
+    );
+  }
 
   return (
     <div className="pdf-scroll-root" ref={scrollRootRef} onScroll={handleScroll}>
@@ -521,6 +681,7 @@ function PdfDocumentView({
           scrollRoot={scrollRootRef.current}
           viewportWidth={viewportWidth}
           searchQuery={searchQuery}
+          ocrLines={ocrPages[index + 1]?.lines || []}
         />
       ))}
     </div>
@@ -534,6 +695,7 @@ function PdfPage({
   scrollRoot,
   viewportWidth,
   searchQuery,
+  ocrLines,
 }: {
   pdf: PDFDocumentProxy;
   pageNumber: number;
@@ -541,6 +703,7 @@ function PdfPage({
   scrollRoot: HTMLElement | null;
   viewportWidth: number;
   searchQuery: string;
+  ocrLines: PageDockOcrLine[];
 }) {
   const shellRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -640,6 +803,27 @@ function PdfPage({
         <div className="pdf-page-content" style={{ aspectRatio: `${baseWidth} / ${page.getViewport({ scale: 1 }).height}` }}>
           <canvas ref={canvasRef} />
           <div className="textLayer" ref={textLayerRef} />
+          {ocrLines.length > 0 && (
+            <div className="ocr-text-layer" aria-label={`第 ${pageNumber} 页 OCR 文字`}>
+              {ocrLines.map((line, index) => {
+                const matchesSearch = searchQuery.trim() && line.text.toLocaleLowerCase().includes(searchQuery.trim().toLocaleLowerCase());
+                return (
+                  <span
+                    className={`ocr-text-line ${matchesSearch ? "pdf-search-match" : ""}`}
+                    key={`${line.text}-${index}`}
+                    style={{
+                      left: `${line.boundingBox.x * 100}%`,
+                      top: `${(1 - line.boundingBox.y - line.boundingBox.height) * 100}%`,
+                      width: `${line.boundingBox.width * 100}%`,
+                      height: `${line.boundingBox.height * 100}%`,
+                    }}
+                  >
+                    {line.text}
+                  </span>
+                );
+              })}
+            </div>
+          )}
         </div>
       ) : <div className="pdf-page-skeleton" />}
     </div>

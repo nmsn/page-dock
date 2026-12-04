@@ -13,6 +13,7 @@ const INVOKE_CHANNELS = new Set([
   "reader:get-current-book",
   "reader:load-book",
   "reader:save-position",
+  "reader:run-ocr",
 ]);
 const EVENT_CHANNELS = new Set(["book:open"]);
 
@@ -45,5 +46,6 @@ contextBridge.exposeInMainWorld("pageDock", {
   getCurrentBook: () => invoke("reader:get-current-book"),
   loadBook: (bookId) => invoke("reader:load-book", bookId),
   savePosition: (bookId, locator) => invoke("reader:save-position", bookId, locator),
+  runOcr: (request) => invoke("reader:run-ocr", request),
   onBookOpen: (callback) => on("book:open", callback),
 });
