@@ -13,6 +13,8 @@ import "pdfjs-dist/web/pdf_viewer.css";
 GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
 type OpenDocument = {
+  id?: string;
+  path?: string;
   name: string;
   format: "PDF" | "EPUB";
   buffer: ArrayBuffer;
@@ -24,6 +26,47 @@ export default function ReaderView() {
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    let isActive = true;
+    const loadLibraryBook = async (bookId?: string) => {
+      setIsLoading(true);
+      setError("");
+      try {
+        const payload = bookId
+          ? await window.pageDock.loadBook(bookId)
+          : await window.pageDock.getCurrentBook();
+        if (!isActive || !payload) return;
+        if (!payload.data) {
+          setDocument(null);
+          setError(`无法读取文件：${payload.book.title}`);
+          return;
+        }
+        const data = payload.data;
+        setDocument({
+          id: payload.book.id,
+          path: payload.book.path,
+          name: payload.book.title,
+          format: payload.book.format,
+          buffer: data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength) as ArrayBuffer,
+        });
+        setZoom(1);
+      } catch (cause) {
+        if (isActive) setError(cause instanceof Error ? cause.message : "加载书籍失败。");
+      } finally {
+        if (isActive) setIsLoading(false);
+      }
+    };
+
+    const unsubscribe = window.pageDock.onBookOpen((bookId) => {
+      void loadLibraryBook(bookId);
+    });
+    void loadLibraryBook();
+    return () => {
+      isActive = false;
+      unsubscribe();
+    };
+  }, []);
 
   const handleOpenFile = async (file?: File) => {
     if (!file) return;
@@ -86,7 +129,7 @@ export default function ReaderView() {
         {error && <div className="reader-message error-message">{error}</div>}
         {!document && !isLoading && !error && (
           <div className="reader-message empty-reader">
-            选择一份本地 PDF 或可重排 EPUB，开始引擎验证。
+            从书库打开一本书，或选择本地 PDF / EPUB 文件。
           </div>
         )}
         {document?.format === "PDF" && (

@@ -1,7 +1,13 @@
 import { useEffect, useState } from "react";
+import LibraryView from "./library/LibraryView";
 import ReaderView from "./reader/ReaderView";
 
 export default function App() {
+  const view = new URLSearchParams(window.location.search).get("view");
+  return view === "reader" ? <ReaderWindow /> : <LibraryView />;
+}
+
+function ReaderWindow() {
   const [runtime, setRuntime] = useState<PageDockAppInfo | null>(null);
 
   useEffect(() => {
@@ -30,10 +36,15 @@ export default function App() {
 
       <footer className="footer">
         <span>{runtime ? `${runtime.platform} · ${runtime.arch}` : "正在读取运行环境"}</span>
-        <button type="button" onClick={() => void window.pageDock.toggleVisibility()}>
-          隐藏窗口
-          <kbd>⌥ ⇧ R</kbd>
-        </button>
+        <div className="reader-window-actions">
+          <button type="button" onClick={() => void window.pageDock.showLibrary()}>
+            返回书库
+          </button>
+          <button type="button" onClick={() => void window.pageDock.toggleVisibility()}>
+            隐藏窗口
+            <kbd>⌥ ⇧ R</kbd>
+          </button>
+        </div>
       </footer>
     </main>
   );

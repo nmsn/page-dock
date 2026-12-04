@@ -343,17 +343,17 @@ SQLite 文件放在 Electron `app.getPath("userData")` 下。原始 PDF/EPUB 不
 
 已用本地合成样本对比 PDF.js + epubjs 与 Kookit，并在 [ADR-001](decisions/001-rendering-engine.md) 记录选择。当前 ReaderView 已接入 PDF.js 和 epubjs；复杂真实文档兼容性仍需在后续打磨阶段验证。
 
-### 阶段 1：窗口骨架
+### 阶段 1：窗口骨架（基础版已实现）
 
-实现书库窗口、独立 Reader BrowserWindow、置顶、四角吸附、缩放尺寸、窗口状态恢复、快捷隐藏/恢复。先用静态示例页面验证 macOS 桌面空间和全屏行为。
+已实现书库窗口和独立 Reader BrowserWindow、reader 置顶、四角吸附、resize 保持角落、窗口尺寸/角落恢复和快捷隐藏/恢复。后续仍需在多显示器、应用全屏和断开显示器场景中验证。
 
-### 阶段 2：本地书库
+### 阶段 2：本地书库（基础版已实现）
 
-实现文件/目录选择、递归手动扫描、SQLite metadata、最近阅读、缺失文件与重新定位。原文档保持原地。
+已实现单文件加入、递归目录扫描、手动刷新、SQLite 书目索引、缺失文件标记和重新定位。书籍原文件保持原地；真实大目录扫描性能和权限错误提示仍需打磨。
 
-### 阶段 3：PDF 与 EPUB 阅读
+### 阶段 3：PDF 与 EPUB 阅读（基础 renderer 已接入）
 
-实现 adapters、PDF 页面滚动/适宽和 text layer；实现可重排 EPUB 连续滚动、目录、locator 恢复；补充 resize 重排和缓存释放。
+已接入 PDF.js 页面滚动/适宽/text layer，以及 epubjs 的可重排连续滚动。后续实现 renderer adapter、目录、阅读位置持久化、PDF 搜索、长文档虚拟化和缓存释放。
 
 ### 阶段 4：OCR
 
