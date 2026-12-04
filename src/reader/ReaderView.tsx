@@ -25,7 +25,7 @@ type ReaderNavigationItem = {
   format: "PDF" | "EPUB";
   label: string;
   depth: number;
-  target: string | unknown[];
+  target: string | number | unknown[];
 };
 
 type EpubNavigationNode = {
@@ -68,6 +68,11 @@ export default function ReaderView() {
   const [isLoading, setIsLoading] = useState(false);
   const [navigationItems, setNavigationItems] = useState<ReaderNavigationItem[]>([]);
   const [navigationRequest, setNavigationRequest] = useState<ReaderNavigationItem | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [submittedSearchQuery, setSubmittedSearchQuery] = useState("");
+  const [searchRequestId, setSearchRequestId] = useState(0);
+  const [searchResults, setSearchResults] = useState<ReaderNavigationItem[]>([]);
+  const [searchStatus, setSearchStatus] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
   const pendingPositionRef = useRef<{
     bookId: string;
@@ -96,9 +101,28 @@ export default function ReaderView() {
     setNavigationItems(items);
   }, []);
 
+  const handleSearchResults = useCallback((items: ReaderNavigationItem[]) => {
+    setSearchResults(items);
+    setSearchStatus(items.length ? `找到 ${items.length} 项` : "未找到匹配项");
+  }, []);
+
   const handleNavigationRequest = (event: ChangeEvent<HTMLSelectElement>) => {
     const item = navigationItems[Number(event.target.value)];
     if (item) setNavigationRequest(item);
+  };
+
+  const handleSearchResultRequest = (event: ChangeEvent<HTMLSelectElement>) => {
+    const item = searchResults[Number(event.target.value)];
+    if (item) setNavigationRequest(item);
+  };
+
+  const runSearch = () => {
+    const query = searchQuery.trim();
+    if (!query) return;
+    setSubmittedSearchQuery(query);
+    setSearchResults([]);
+    setSearchStatus("正在搜索…");
+    setSearchRequestId((current) => current + 1);
   };
 
   useEffect(() => () => {
@@ -129,6 +153,10 @@ export default function ReaderView() {
         const data = payload.data;
         setNavigationItems([]);
         setNavigationRequest(null);
+        setSearchQuery("");
+        setSubmittedSearchQuery("");
+        setSearchResults([]);
+        setSearchStatus("");
         setDocument({
           id: payload.book.id,
           path: payload.book.path,
@@ -170,6 +198,10 @@ export default function ReaderView() {
       const buffer = await file.arrayBuffer();
       setNavigationItems([]);
       setNavigationRequest(null);
+      setSearchQuery("");
+      setSubmittedSearchQuery("");
+      setSearchResults([]);
+      setSearchStatus("");
       setDocument({
         name: file.name,
         format: extension.toUpperCase() as OpenDocument["format"],
@@ -228,6 +260,38 @@ export default function ReaderView() {
         )}
       </div>
 
+      {document && (
+        <div className="reader-search-bar">
+          <input
+            type="search"
+            value={searchQuery}
+            placeholder="搜索当前文档"
+            aria-label="搜索当前文档"
+            onChange={(event) => setSearchQuery(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") runSearch();
+            }}
+          />
+          <button type="button" onClick={runSearch} disabled={!searchQuery.trim()}>
+            搜索
+          </button>
+          {searchStatus && <span className="search-status">{searchStatus}</span>}
+          {searchResults.length > 0 && (
+            <select
+              className="reader-search-results"
+              aria-label="搜索结果"
+              value=""
+              onChange={handleSearchResultRequest}
+            >
+              <option value="">跳转到结果</option>
+              {searchResults.map((item, index) => (
+                <option key={`${item.label}-${index}`} value={index}>{item.label}</option>
+              ))}
+            </select>
+          )}
+        </div>
+      )}
+
       <div className="reader-stage">
         {isLoading && <div className="reader-message">正在读取文档…</div>}
         {error && <div className="reader-message error-message">{error}</div>}
@@ -244,6 +308,9 @@ export default function ReaderView() {
             onPosition={queuePositionSave}
             onNavigationItems={handleNavigationItems}
             navigationRequest={navigationRequest}
+            searchQuery={submittedSearchQuery}
+            searchRequestId={searchRequestId}
+            onSearchResults={handleSearchResults}
           />
         )}
         {document?.format === "EPUB" && (
@@ -254,6 +321,9 @@ export default function ReaderView() {
             onPosition={queuePositionSave}
             onNavigationItems={handleNavigationItems}
             navigationRequest={navigationRequest}
+            searchQuery={submittedSearchQuery}
+            searchRequestId={searchRequestId}
+            onSearchResults={handleSearchResults}
           />
         )}
       </div>
@@ -267,12 +337,18 @@ function PdfDocumentView({
   onPosition,
   onNavigationItems,
   navigationRequest,
+  searchQuery,
+  searchRequestId,
+  onSearchResults,
 }: {
   document: OpenDocument;
   zoom: number;
   onPosition: (locator: PageDockReaderLocator) => void;
   onNavigationItems: (items: ReaderNavigationItem[]) => void;
   navigationRequest: ReaderNavigationItem | null;
+  searchQuery: string;
+  searchRequestId: number;
+  onSearchResults: (items: ReaderNavigationItem[]) => void;
 }) {
   const [pdf, setPdf] = useState<PDFDocumentProxy | null>(null);
   const [error, setError] = useState("");
@@ -280,8 +356,10 @@ function PdfDocumentView({
   const scrollRootRef = useRef<HTMLDivElement>(null);
   const onPositionRef = useRef(onPosition);
   const onNavigationItemsRef = useRef(onNavigationItems);
+  const onSearchResultsRef = useRef(onSearchResults);
   onPositionRef.current = onPosition;
   onNavigationItemsRef.current = onNavigationItems;
+  onSearchResultsRef.current = onSearchResults;
 
   useEffect(() => {
     const task = getDocument({ data: new Uint8Array(document.buffer.slice(0)) });
@@ -318,6 +396,44 @@ function PdfDocumentView({
   }, [pdf]);
 
   useEffect(() => {
+    if (!pdf || searchRequestId === 0) return;
+    let isActive = true;
+    void (async () => {
+      const query = searchQuery.trim().toLocaleLowerCase();
+      if (!query) {
+        onSearchResultsRef.current([]);
+        return;
+      }
+      const results: ReaderNavigationItem[] = [];
+      for (let pageNumber = 1; pageNumber <= pdf.numPages && results.length < 100; pageNumber += 1) {
+        const page = await pdf.getPage(pageNumber);
+        const content = await page.getTextContent();
+        const text = content.items.map((item) => ("str" in item ? item.str : "")).join(" ");
+        const matchIndex = text.toLocaleLowerCase().indexOf(query);
+        if (matchIndex >= 0) {
+          const excerpt = text.slice(Math.max(0, matchIndex - 32), matchIndex + query.length + 68).replace(/\s+/g, " ").trim();
+          results.push({
+            format: "PDF",
+            label: `P${pageNumber}: ${excerpt}`,
+            depth: 0,
+            target: pageNumber,
+          });
+        }
+        if (!isActive) return;
+      }
+      if (isActive) onSearchResultsRef.current(results);
+    })().catch((cause: unknown) => {
+      if (isActive) {
+        console.error("Could not search PDF text:", cause);
+        onSearchResultsRef.current([]);
+      }
+    });
+    return () => {
+      isActive = false;
+    };
+  }, [pdf, searchQuery, searchRequestId]);
+
+  useEffect(() => {
     const root = scrollRootRef.current;
     if (!root) return;
     const resizeObserver = new ResizeObserver(([entry]) => {
@@ -347,17 +463,23 @@ function PdfDocumentView({
     if (!pdf || navigationRequest?.format !== "PDF") return;
     let isActive = true;
     void (async () => {
-      const destination = typeof navigationRequest.target === "string"
-        ? await pdf.getDestination(navigationRequest.target)
-        : navigationRequest.target;
-      const pageReference = destination?.[0];
-      if (pageReference === undefined || pageReference === null) return;
-      const pageIndex = typeof pageReference === "number"
-        ? pageReference
-        : await pdf.getPageIndex(pageReference as Parameters<PDFDocumentProxy["getPageIndex"]>[0]);
+      let pageNumber: number;
+      if (typeof navigationRequest.target === "number") {
+        pageNumber = navigationRequest.target;
+      } else {
+        const destination = typeof navigationRequest.target === "string"
+          ? await pdf.getDestination(navigationRequest.target)
+          : navigationRequest.target;
+        const pageReference = destination?.[0];
+        if (pageReference === undefined || pageReference === null) return;
+        const pageIndex = typeof pageReference === "number"
+          ? pageReference
+          : await pdf.getPageIndex(pageReference as Parameters<PDFDocumentProxy["getPageIndex"]>[0]);
+        pageNumber = pageIndex + 1;
+      }
       if (!isActive) return;
       const root = scrollRootRef.current;
-      const target = root?.querySelector<HTMLElement>(`[data-page-number="${pageIndex + 1}"]`);
+      const target = root?.querySelector<HTMLElement>(`[data-page-number="${pageNumber}"]`);
       if (!root || !target) return;
       root.scrollTo({
         top: root.scrollTop + target.getBoundingClientRect().top - root.getBoundingClientRect().top - 14,
@@ -398,6 +520,7 @@ function PdfDocumentView({
           zoom={zoom}
           scrollRoot={scrollRootRef.current}
           viewportWidth={viewportWidth}
+          searchQuery={searchQuery}
         />
       ))}
     </div>
@@ -410,12 +533,14 @@ function PdfPage({
   zoom,
   scrollRoot,
   viewportWidth,
+  searchQuery,
 }: {
   pdf: PDFDocumentProxy;
   pageNumber: number;
   zoom: number;
   scrollRoot: HTMLElement | null;
   viewportWidth: number;
+  searchQuery: string;
 }) {
   const shellRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -485,6 +610,14 @@ function PdfPage({
         viewport,
       });
       await textLayer.render();
+      const normalizedQuery = searchQuery.trim().toLocaleLowerCase();
+      if (normalizedQuery) {
+        for (const span of textLayerContainer.querySelectorAll("span")) {
+          if (span.textContent?.toLocaleLowerCase().includes(normalizedQuery)) {
+            span.classList.add("pdf-search-match");
+          }
+        }
+      }
     };
 
     void Promise.all([renderTask.promise, renderTextLayer()]).catch((cause: unknown) => {
@@ -499,7 +632,7 @@ function PdfPage({
       textLayer?.cancel();
       textLayerContainer.replaceChildren();
     };
-  }, [baseWidth, isVisible, page, viewportWidth, zoom]);
+  }, [baseWidth, isVisible, page, searchQuery, viewportWidth, zoom]);
 
   return (
     <div className="pdf-page-shell" data-page-number={pageNumber} ref={shellRef}>
@@ -519,19 +652,29 @@ function EpubDocumentView({
   onPosition,
   onNavigationItems,
   navigationRequest,
+  searchQuery,
+  searchRequestId,
+  onSearchResults,
 }: {
   document: OpenDocument;
   zoom: number;
   onPosition: (locator: PageDockReaderLocator) => void;
   onNavigationItems: (items: ReaderNavigationItem[]) => void;
   navigationRequest: ReaderNavigationItem | null;
+  searchQuery: string;
+  searchRequestId: number;
+  onSearchResults: (items: ReaderNavigationItem[]) => void;
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const renditionRef = useRef<Rendition | null>(null);
+  const bookRef = useRef<Book | null>(null);
+  const searchHighlightRef = useRef<string | null>(null);
   const onPositionRef = useRef(onPosition);
   const onNavigationItemsRef = useRef(onNavigationItems);
+  const onSearchResultsRef = useRef(onSearchResults);
   onPositionRef.current = onPosition;
   onNavigationItemsRef.current = onNavigationItems;
+  onSearchResultsRef.current = onSearchResults;
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -544,6 +687,7 @@ function EpubDocumentView({
 
     try {
       book = ePub(document.buffer);
+      bookRef.current = book;
       void book.loaded.navigation.then((navigation) => {
         if (isActive) onNavigationItemsRef.current(flattenEpubNavigation(navigation.toc));
       }).catch(() => {
@@ -585,10 +729,56 @@ function EpubDocumentView({
       resizeObserver?.disconnect();
       renditionRef.current?.destroy();
       renditionRef.current = null;
+      bookRef.current = null;
       book?.destroy();
       host.replaceChildren();
     };
   }, [document]);
+
+  useEffect(() => {
+    if (!bookRef.current || searchRequestId === 0) return;
+    const book = bookRef.current;
+    let isActive = true;
+    void (async () => {
+      const query = searchQuery.trim();
+      if (!query) {
+        onSearchResultsRef.current([]);
+        return;
+      }
+      const sections: ReturnType<Book["spine"]["get"]>[] = [];
+      book.spine.each((section: ReturnType<Book["spine"]["get"]>) => sections.push(section));
+      const results: ReaderNavigationItem[] = [];
+      for (const section of sections) {
+        if (!isActive || results.length >= 100) break;
+        try {
+          await section.load(book.load.bind(book));
+          const searchableSection = section as unknown as {
+            find: (query: string) => { cfi: string; excerpt: string }[];
+          };
+          for (const match of searchableSection.find(query)) {
+            results.push({
+              format: "EPUB",
+              label: `${section.href}: ${match.excerpt.slice(0, 100)}`,
+              depth: 0,
+              target: match.cfi,
+            });
+            if (results.length >= 100) break;
+          }
+        } finally {
+          section.unload();
+        }
+      }
+      if (isActive) onSearchResultsRef.current(results);
+    })().catch((cause: unknown) => {
+      if (isActive) {
+        console.error("Could not search EPUB text:", cause);
+        onSearchResultsRef.current([]);
+      }
+    });
+    return () => {
+      isActive = false;
+    };
+  }, [searchQuery, searchRequestId]);
 
   useEffect(() => {
     renditionRef.current?.themes.fontSize(`${Math.round(100 * zoom)}%`);
@@ -596,7 +786,24 @@ function EpubDocumentView({
 
   useEffect(() => {
     if (navigationRequest?.format !== "EPUB") return;
-    void renditionRef.current?.display(String(navigationRequest.target)).catch((cause: unknown) => {
+    const rendition = renditionRef.current;
+    if (!rendition) return;
+    const target = String(navigationRequest.target);
+    if (searchHighlightRef.current) {
+      rendition.annotations.remove(searchHighlightRef.current, "highlight");
+      searchHighlightRef.current = null;
+    }
+    void rendition.display(target).then(() => {
+      if (!target.startsWith("epubcfi(")) return;
+      rendition.annotations.highlight(
+        target,
+        {},
+        undefined,
+        "page-dock-search-highlight",
+        { fill: "#f6cc5b", "fill-opacity": "0.45" },
+      );
+      searchHighlightRef.current = target;
+    }).catch((cause: unknown) => {
       setError(cause instanceof Error ? cause.message : "无法跳转到章节。");
     });
   }, [navigationRequest]);
