@@ -17,7 +17,7 @@ npm install
 npm run dev
 ```
 
-The current development app opens local PDF and EPUB files in a resizable, always-on-top window. PDF pages use width fitting and a selectable text layer; EPUB content reflows and scrolls. `Option+Shift+R` toggles visibility. Corner snapping, directory scanning, saved window and reading positions, TOC/search UI, and OCR are being implemented.
+The current development app opens local PDF and EPUB files in a resizable, always-on-top window. PDF pages use width fitting and a selectable text layer; EPUB content reflows and scrolls. Drag the window near a display corner to snap it; size and corner are saved. `Option+Shift+R` toggles visibility. Directory scanning, reading-position persistence, TOC/search UI, and OCR remain to be implemented.
 
 ## License
 
