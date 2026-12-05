@@ -75,6 +75,7 @@ export default function ReaderView() {
   const [searchStatus, setSearchStatus] = useState("");
   const [ocrLanguage, setOcrLanguage] = useState<PageDockOcrLanguage>("zh-Hans");
   const [ocrRequestId, setOcrRequestId] = useState(0);
+  const [ocrAllPages, setOcrAllPages] = useState(false);
   const [currentPdfPage, setCurrentPdfPage] = useState(1);
   const [ocrRequestPage, setOcrRequestPage] = useState(1);
   const [isOcrRunning, setIsOcrRunning] = useState(false);
@@ -117,15 +118,30 @@ export default function ReaderView() {
   const handleOcrPage = useCallback((page: number, result: PageDockOcrPage) => {
     setOcrPages((current) => ({ ...current, [page]: result }));
     setOcrProgress(`第 ${page} 页识别完成${result.cached ? "（缓存）" : ""}`);
-    setIsOcrRunning(false);
   }, []);
 
-  const startOcr = () => {
+  const handleOcrProgress = useCallback((page: number, total: number) => {
+    setOcrProgress(`正在识别 ${page}/${total} 页…`);
+  }, []);
+
+  const handleOcrComplete = useCallback(() => {
+    setIsOcrRunning(false);
+    setOcrProgress("OCR 识别完成");
+  }, []);
+
+  const startOcr = (allPages = false) => {
     if (!document?.id || document.format !== "PDF" || isOcrRunning) return;
     setIsOcrRunning(true);
+    setOcrAllPages(allPages);
     setOcrRequestPage(currentPdfPage);
-    setOcrProgress(`正在识别第 ${currentPdfPage} 页…`);
+    setOcrProgress(allPages ? "正在准备整本 OCR…" : `正在识别第 ${currentPdfPage} 页…`);
     setOcrRequestId((current) => current + 1);
+  };
+
+  const cancelOcr = () => {
+    setOcrRequestId(0);
+    setIsOcrRunning(false);
+    setOcrProgress("已请求取消；正在运行的当前页会结束后停止。");
   };
 
   const handleOcrError = useCallback((message: string) => {
@@ -189,6 +205,8 @@ export default function ReaderView() {
         setPdfViewMode("page");
         setCurrentPdfPage(1);
         setOcrRequestPage(1);
+        setOcrRequestId(0);
+        setOcrAllPages(false);
         setIsOcrRunning(false);
         setOcrProgress("");
         setDocument({
@@ -240,6 +258,8 @@ export default function ReaderView() {
       setPdfViewMode("page");
       setCurrentPdfPage(1);
       setOcrRequestPage(1);
+      setOcrRequestId(0);
+      setOcrAllPages(false);
       setIsOcrRunning(false);
       setOcrProgress("");
       setDocument({
@@ -345,12 +365,21 @@ export default function ReaderView() {
           </select>
           <button
             type="button"
-            onClick={startOcr}
+            onClick={() => startOcr(false)}
             disabled={!document.id || isOcrRunning}
             title={document.id ? "识别当前 PDF 页" : "请先从本地书库打开 PDF"}
           >
-            {isOcrRunning ? "正在识别…" : `识别第 ${currentPdfPage} 页`}
+            识别当前页
           </button>
+          <button
+            type="button"
+            onClick={() => startOcr(true)}
+            disabled={!document.id || isOcrRunning}
+            title={document.id ? "按顺序识别整本 PDF" : "请先从本地书库打开 PDF"}
+          >
+            识别整本
+          </button>
+          {isOcrRunning && <button type="button" onClick={cancelOcr}>取消</button>}
           {Object.keys(ocrPages).length > 0 && (
             <button type="button" onClick={() => setPdfViewMode((mode) => mode === "page" ? "reflow" : "page")}>
               {pdfViewMode === "page" ? "重排文字" : "返回原页"}
@@ -381,11 +410,14 @@ export default function ReaderView() {
             onSearchResults={handleSearchResults}
             ocrLanguage={ocrLanguage}
             ocrRequestId={ocrRequestId}
+            ocrAllPages={ocrAllPages}
             ocrPage={ocrRequestPage}
             ocrPages={ocrPages}
             viewMode={pdfViewMode}
             onOcrPage={handleOcrPage}
             onOcrError={handleOcrError}
+            onOcrProgress={handleOcrProgress}
+            onOcrComplete={handleOcrComplete}
             onCurrentPage={setCurrentPdfPage}
           />
         )}
@@ -418,11 +450,14 @@ function PdfDocumentView({
   onSearchResults,
   ocrLanguage,
   ocrRequestId,
+  ocrAllPages,
   ocrPage,
   ocrPages,
   viewMode,
   onOcrPage,
   onOcrError,
+  onOcrProgress,
+  onOcrComplete,
   onCurrentPage,
 }: {
   document: OpenDocument;
@@ -435,11 +470,14 @@ function PdfDocumentView({
   onSearchResults: (items: ReaderNavigationItem[]) => void;
   ocrLanguage: PageDockOcrLanguage;
   ocrRequestId: number;
+  ocrAllPages: boolean;
   ocrPage: number;
   ocrPages: Record<number, PageDockOcrPage>;
   viewMode: "page" | "reflow";
   onOcrPage: (page: number, result: PageDockOcrPage) => void;
   onOcrError: (message: string) => void;
+  onOcrProgress: (page: number, total: number) => void;
+  onOcrComplete: () => void;
   onCurrentPage: (page: number) => void;
 }) {
   const [pdf, setPdf] = useState<PDFDocumentProxy | null>(null);
@@ -451,12 +489,16 @@ function PdfDocumentView({
   const onSearchResultsRef = useRef(onSearchResults);
   const onOcrPageRef = useRef(onOcrPage);
   const onOcrErrorRef = useRef(onOcrError);
+  const onOcrProgressRef = useRef(onOcrProgress);
+  const onOcrCompleteRef = useRef(onOcrComplete);
   const onCurrentPageRef = useRef(onCurrentPage);
   onPositionRef.current = onPosition;
   onNavigationItemsRef.current = onNavigationItems;
   onSearchResultsRef.current = onSearchResults;
   onOcrPageRef.current = onOcrPage;
   onOcrErrorRef.current = onOcrError;
+  onOcrProgressRef.current = onOcrProgress;
+  onOcrCompleteRef.current = onOcrComplete;
   onCurrentPageRef.current = onCurrentPage;
 
   useEffect(() => {
@@ -503,28 +545,48 @@ function PdfDocumentView({
     let isActive = true;
     let renderTask: ReturnType<PDFPageProxy["render"]> | undefined;
     let canvas: HTMLCanvasElement | undefined;
+    const pages = ocrAllPages
+      ? Array.from({ length: pdf.numPages }, (_, index) => index + 1)
+      : [ocrPage];
+
     void (async () => {
-      const page = await pdf.getPage(ocrPage);
-      const baseViewport = page.getViewport({ scale: 1 });
-      const scale = Math.min(2, 2200 / Math.max(baseViewport.width, baseViewport.height));
-      const viewport = page.getViewport({ scale });
-      canvas = window.document.createElement("canvas");
-      canvas.width = Math.ceil(viewport.width);
-      canvas.height = Math.ceil(viewport.height);
-      renderTask = page.render({ canvas, viewport });
-      await renderTask.promise;
-      if (!isActive) return;
-      const blob = await new Promise<Blob>((resolve, reject) => {
-        canvas?.toBlob((value) => value ? resolve(value) : reject(new Error("Could not encode OCR image.")), "image/png");
-      });
-      const imageData = new Uint8Array(await blob.arrayBuffer());
-      const result = await window.pageDock.runOcr({
-        bookId,
-        page: ocrPage,
-        language: ocrLanguage,
-        imageData,
-      });
-      if (isActive) onOcrPageRef.current(ocrPage, result);
+      for (let index = 0; index < pages.length; index += 1) {
+        if (!isActive) return;
+        const pageNumber = pages[index];
+        onOcrProgressRef.current(index + 1, pages.length);
+        const request = { bookId, page: pageNumber, language: ocrLanguage };
+        let result = await window.pageDock.runOcr(request);
+        if ("needsImage" in result) {
+          const page = await pdf.getPage(pageNumber);
+          const baseViewport = page.getViewport({ scale: 1 });
+          const scale = Math.min(2, 2200 / Math.max(baseViewport.width, baseViewport.height));
+          const viewport = page.getViewport({ scale });
+          canvas = window.document.createElement("canvas");
+          canvas.width = Math.ceil(viewport.width);
+          canvas.height = Math.ceil(viewport.height);
+          try {
+            renderTask = page.render({ canvas, viewport });
+            await renderTask.promise;
+            if (!isActive) return;
+            const blob = await new Promise<Blob>((resolve, reject) => {
+              canvas?.toBlob((value) => value ? resolve(value) : reject(new Error("Could not encode OCR image.")), "image/png");
+            });
+            const imageData = new Uint8Array(await blob.arrayBuffer());
+            result = await window.pageDock.runOcr({ ...request, imageData });
+          } finally {
+            renderTask = undefined;
+            if (canvas) {
+              canvas.width = 0;
+              canvas.height = 0;
+              canvas = undefined;
+            }
+          }
+        }
+        if (!isActive) return;
+        if ("needsImage" in result) throw new Error("OCR cache miss did not return an image result.");
+        onOcrPageRef.current(pageNumber, result);
+      }
+      if (isActive) onOcrCompleteRef.current();
     })().catch((cause: unknown) => {
       if (isActive) onOcrErrorRef.current(cause instanceof Error ? cause.message : "OCR 识别失败。");
     });
@@ -536,7 +598,7 @@ function PdfDocumentView({
         canvas.height = 0;
       }
     };
-  }, [document.id, ocrLanguage, ocrPage, ocrRequestId, pdf]);
+  }, [document.id, ocrAllPages, ocrLanguage, ocrPage, ocrRequestId, pdf]);
 
   useEffect(() => {
     if (!pdf || searchRequestId === 0) return;

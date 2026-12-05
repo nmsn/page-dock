@@ -324,10 +324,6 @@ const runVisionOcr = async (request) => {
   if (typeof bookId !== "string" || bookId !== activeBookId) throw new TypeError("Invalid OCR book identifier.");
   if (!Number.isSafeInteger(page) || page < 1 || page > 100000) throw new TypeError("Invalid OCR page number.");
   if (!OCR_LANGUAGE_MODES.has(language)) throw new TypeError("Unsupported OCR language.");
-  if (!(imageData instanceof Uint8Array) || imageData.byteLength < 16 || imageData.byteLength > 20 * 1024 * 1024) {
-    throw new TypeError("Invalid OCR image payload.");
-  }
-
   const book = database.getBook(bookId);
   if (!book || book.format !== "PDF" || book.availability !== "available") {
     throw new Error("OCR requires an available PDF in the local library.");
@@ -336,6 +332,10 @@ const runVisionOcr = async (request) => {
   const fileVersion = `${stat.size}:${Math.floor(stat.mtimeMs)}`;
   const cached = database.getOcrPageCache(bookId, page, language, fileVersion, OCR_ENGINE_VERSION);
   if (cached) return { ...cached, cached: true };
+  if (imageData === undefined) return { needsImage: true };
+  if (!(imageData instanceof Uint8Array) || imageData.byteLength < 16 || imageData.byteLength > 20 * 1024 * 1024) {
+    throw new TypeError("Invalid OCR image payload.");
+  }
 
   const signature = Buffer.from(imageData.buffer, imageData.byteOffset, imageData.byteLength);
   const isPng = signature.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));

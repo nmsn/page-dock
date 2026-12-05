@@ -54,6 +54,8 @@ interface PageDockOcrPage {
   cached: boolean;
 }
 
+type PageDockOcrResponse = PageDockOcrPage | { needsImage: true };
+
 interface Window {
   pageDock: {
     getAppInfo: () => Promise<PageDockAppInfo>;
@@ -68,7 +70,7 @@ interface Window {
     getCurrentBook: () => Promise<PageDockBookPayload | null>;
     loadBook: (bookId: string) => Promise<PageDockBookPayload | null>;
     savePosition: (bookId: string, locator: PageDockReaderLocator) => Promise<void>;
-    runOcr: (request: { bookId: string; page: number; language: PageDockOcrLanguage; imageData: Uint8Array }) => Promise<PageDockOcrPage>;
+    runOcr: (request: { bookId: string; page: number; language: PageDockOcrLanguage; imageData?: Uint8Array }) => Promise<PageDockOcrResponse>;
     onBookOpen: (callback: (bookId: string) => void) => () => void;
   };
 }
