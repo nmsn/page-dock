@@ -1,0 +1,20 @@
+src/App.tsx
+  s_8ee1eec4e3eb2f::t_fa487ae6ee8eb4 1,3-4
+  s_8ee1eec4e3eb2f::t_f6e490540abebf 36-38
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "8df5afaf39f0d55bd63e9bccf0d628130ef386f8",
+  "prompts": {},
+  "sessions": {
+    "s_8ee1eec4e3eb2f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "441f0278-d382-49c9-a590-a040ab2073b9",
+        "model": "unknown"
+      },
+      "human_author": "nmsn <136696700@qq.com>"
+    }
+  }
+}
