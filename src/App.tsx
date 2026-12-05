@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import LibraryView from "./library/LibraryView";
-import ReaderView from "./reader/ReaderView";
+
+const ReaderView = lazy(() => import("./reader/ReaderView"));
 
 export default function App() {
   const view = new URLSearchParams(window.location.search).get("view");
@@ -32,7 +33,9 @@ function ReaderWindow() {
         </div>
       </section>
 
-      <ReaderView />
+      <Suspense fallback={<div className="reader-message">正在加载阅读引擎…</div>}>
+        <ReaderView />
+      </Suspense>
 
       <footer className="footer">
         <span>{runtime ? `${runtime.platform} · ${runtime.arch}` : "正在读取运行环境"}</span>
