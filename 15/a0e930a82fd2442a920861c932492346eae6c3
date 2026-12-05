@@ -1,0 +1,42 @@
+src/reader/ReaderView.tsx
+  s_8ee1eec4e3eb2f::t_6ba2999bacb2b1 413
+  s_8ee1eec4e3eb2f::t_887e83e941498c 557-584,586
+  s_8ee1eec4e3eb2f::t_c9068930a2c6bc 368,372,374-382
+  s_8ee1eec4e3eb2f::t_89b2f1d33db3ca 208
+  s_8ee1eec4e3eb2f::t_b846b97a3ce29f 121-127,129,132,135,137,141-144
+  s_8ee1eec4e3eb2f::t_50718429a86b28 453,459-460
+  s_8ee1eec4e3eb2f::t_8e808930a74830 548-551,553-556,585,587-589,601
+  s_8ee1eec4e3eb2f::t_25207a0ddc3c26 261-262
+  s_8ee1eec4e3eb2f::t_6c2752d23202c9 209
+  s_8ee1eec4e3eb2f::t_35634d88a26c39 492-493
+  s_8ee1eec4e3eb2f::t_7aa8cb2844db9c 500-501
+  s_8ee1eec4e3eb2f::t_dd7be2cde28d15 78
+  s_8ee1eec4e3eb2f::t_0e3774c57df45e 419-420
+  s_8ee1eec4e3eb2f::t_a6a27cfa6ede80 473,479-480
+  s_8ee1eec4e3eb2f::t_ca79e8764e9811 145-146
+README.md
+  s_8ee1eec4e3eb2f::t_c9354617547472 21
+src/global.d.ts
+  s_8ee1eec4e3eb2f::t_0b9ef2a8393068 73
+  s_8ee1eec4e3eb2f::t_7111a42ed4d4c6 57-58
+electron/main.cjs
+  s_8ee1eec4e3eb2f::t_fb29671fc57f17 335-338
+docs/technical-plan.md
+  s_8ee1eec4e3eb2f::t_49a235eed1a47d 358,360
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "15a0e930a82fd2442a920861c932492346eae6c3",
+  "prompts": {},
+  "sessions": {
+    "s_8ee1eec4e3eb2f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "441f0278-d382-49c9-a590-a040ab2073b9",
+        "model": "unknown"
+      },
+      "human_author": "nmsn <136696700@qq.com>"
+    }
+  }
+}
