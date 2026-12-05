@@ -1,0 +1,45 @@
+electron/preload.cjs
+  s_8ee1eec4e3eb2f::t_02a0ed976da124 39
+  s_8ee1eec4e3eb2f::t_a80bea35581cb3 5
+src/style.css
+  s_8ee1eec4e3eb2f::t_3ea9382330f23a 109-142
+electron/main.cjs
+  s_8ee1eec4e3eb2f::t_4bb973061ffc53 563,565-571,573
+  s_8ee1eec4e3eb2f::t_9dd1204964c3c1 453
+  s_8ee1eec4e3eb2f::t_d392502c78e345 434
+  s_8ee1eec4e3eb2f::t_edefc5fee33e65 24,26
+  s_8ee1eec4e3eb2f::t_0580cc7ea8f6b6 42-65
+  s_8ee1eec4e3eb2f::t_6ffb3e04739ff4 447-452,454-468
+  s_8ee1eec4e3eb2f::t_290e909f6d6122 583
+src/App.tsx
+  s_8ee1eec4e3eb2f::t_f60e117cac0e52 24-29
+  s_8ee1eec4e3eb2f::t_42394e8ce92814 62
+  s_8ee1eec4e3eb2f::t_6a292db186390a 6-14
+src/library/LibraryView.tsx
+  s_8ee1eec4e3eb2f::t_54e6f5d0153ca7 34-37
+  s_8ee1eec4e3eb2f::t_d5e3b9554b5dcc 18-19
+  s_8ee1eec4e3eb2f::t_ff31225925aea1 156-171
+  s_8ee1eec4e3eb2f::t_41d2cc678edf73 99-118
+src/global.d.ts
+  s_8ee1eec4e3eb2f::t_3d4bb1c1a33362 6
+  s_8ee1eec4e3eb2f::t_46128f8c1078c9 60-65
+  s_8ee1eec4e3eb2f::t_cb8454b7af9bb5 69
+README.md
+  s_8ee1eec4e3eb2f::t_405044f0531c8e 21
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "c985c0db884044e3368907603b1e73f9e6cd16bc",
+  "prompts": {},
+  "sessions": {
+    "s_8ee1eec4e3eb2f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "441f0278-d382-49c9-a590-a040ab2073b9",
+        "model": "unknown"
+      },
+      "human_author": "nmsn <136696700@qq.com>"
+    }
+  }
+}
