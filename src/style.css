@@ -106,6 +106,40 @@ h1 {
 .library-actions button:hover, .open-book-button:hover { background: #fff; }
 .library-actions button:disabled, .open-book-button:disabled { cursor: default; opacity: 0.45; }
 .library-actions .secondary-button { background: transparent; }
+.shortcut-settings {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 9px 12px;
+  border: 1px solid #e5e3dc;
+  border-radius: 10px;
+  background: #fbfaf7;
+}
+.shortcut-settings-copy { display: flex; min-width: 220px; flex: 1; flex-direction: column; gap: 3px; }
+.shortcut-settings-copy strong { color: #4e5049; font-size: 11px; font-weight: 600; }
+.shortcut-settings-copy span { color: #85867e; font-size: 9px; }
+.shortcut-settings input {
+  width: 170px;
+  height: 30px;
+  padding: 5px 8px;
+  border: 1px solid #deddd6;
+  border-radius: 7px;
+  background: #fff;
+  color: #35362f;
+  font: inherit;
+  font-size: 10px;
+}
+.shortcut-settings button {
+  min-height: 30px;
+  padding: 5px 10px;
+  border: 1px solid #deddd6;
+  border-radius: 7px;
+  background: #f1f0ea;
+  color: #35362f;
+  cursor: pointer;
+  font-size: 10px;
+}
 .library-roots { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
 .root-chip {
   max-width: 240px;

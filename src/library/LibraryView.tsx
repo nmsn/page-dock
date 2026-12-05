@@ -15,6 +15,8 @@ export default function LibraryView() {
   const [isWorking, setIsWorking] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [shortcutDraft, setShortcutDraft] = useState("Alt+Shift+R");
+  const [isSavingShortcut, setIsSavingShortcut] = useState(false);
 
   const refreshState = useCallback(async () => {
     const state = await window.pageDock.getLibraryState();
@@ -28,6 +30,10 @@ export default function LibraryView() {
       })
       .finally(() => setIsLoading(false));
   }, [refreshState]);
+
+  useEffect(() => {
+    window.pageDock.getAppInfo().then((info) => setShortcutDraft(info.toggleShortcut));
+  }, []);
 
   const runLibraryAction = async (
     action: () => Promise<PageDockLibraryResult>,
@@ -90,6 +96,26 @@ export default function LibraryView() {
     }
   };
 
+  const handleSaveShortcut = async () => {
+    setError("");
+    setNotice("");
+    setIsSavingShortcut(true);
+    try {
+      const result = await window.pageDock.setToggleShortcut(shortcutDraft.trim());
+      if (!result.ok) {
+        setError(result.error || "快捷键不可用。");
+        setShortcutDraft(result.shortcut);
+      } else {
+        setShortcutDraft(result.shortcut);
+        setNotice("全局快捷键已更新。");
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "保存快捷键失败。");
+    } finally {
+      setIsSavingShortcut(false);
+    }
+  };
+
   return (
     <main className="shell library-shell">
       <header className="titlebar">
@@ -126,6 +152,22 @@ export default function LibraryView() {
           {isWorking ? "正在扫描…" : "手动刷新"}
         </button>
       </div>
+
+      <section className="shortcut-settings" aria-label="全局快捷键设置">
+        <div className="shortcut-settings-copy">
+          <strong>隐藏 / 恢复阅读窗</strong>
+          <span>Electron accelerator；Alt 对应 macOS Option</span>
+        </div>
+        <input
+          aria-label="全局快捷键组合"
+          value={shortcutDraft}
+          placeholder="Alt+Shift+R"
+          onChange={(event) => setShortcutDraft(event.target.value)}
+        />
+        <button type="button" onClick={() => void handleSaveShortcut()} disabled={isSavingShortcut}>
+          {isSavingShortcut ? "保存中…" : "保存"}
+        </button>
+      </section>
 
       {library.roots.length > 0 && (
         <section className="library-roots" aria-label="已扫描目录">

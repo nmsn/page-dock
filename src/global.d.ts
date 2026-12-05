@@ -3,6 +3,7 @@ interface PageDockAppInfo {
   version: string;
   platform: "darwin" | "win32" | "linux";
   arch: string;
+  toggleShortcut: string;
 }
 
 interface PageDockBook {
@@ -56,9 +57,16 @@ interface PageDockOcrPage {
 
 type PageDockOcrResponse = PageDockOcrPage | { needsImage: true };
 
+interface PageDockShortcutResult {
+  ok: boolean;
+  shortcut: string;
+  error?: string;
+}
+
 interface Window {
   pageDock: {
     getAppInfo: () => Promise<PageDockAppInfo>;
+    setToggleShortcut: (accelerator: string) => Promise<PageDockShortcutResult>;
     toggleVisibility: () => Promise<void>;
     getLibraryState: () => Promise<PageDockLibraryState>;
     chooseFiles: () => Promise<PageDockLibraryResult>;

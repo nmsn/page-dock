@@ -2,6 +2,7 @@ const { contextBridge, ipcRenderer } = require("electron");
 
 const INVOKE_CHANNELS = new Set([
   "app:get-info",
+  "settings:set-toggle-shortcut",
   "window:toggle-visibility",
   "library:get-state",
   "library:choose-files",
@@ -35,6 +36,7 @@ const on = (channel, callback) => {
 
 contextBridge.exposeInMainWorld("pageDock", {
   getAppInfo: () => invoke("app:get-info"),
+  setToggleShortcut: (accelerator) => invoke("settings:set-toggle-shortcut", accelerator),
   toggleVisibility: () => invoke("window:toggle-visibility"),
   getLibraryState: () => invoke("library:get-state"),
   chooseFiles: () => invoke("library:choose-files"),

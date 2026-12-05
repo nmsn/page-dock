@@ -3,6 +3,15 @@ import LibraryView from "./library/LibraryView";
 
 const ReaderView = lazy(() => import("./reader/ReaderView"));
 
+const formatShortcut = (shortcut: string) =>
+  shortcut
+    .replaceAll("CommandOrControl", "⌘")
+    .replaceAll("Command", "⌘")
+    .replaceAll("Control", "⌃")
+    .replaceAll("Alt", "⌥")
+    .replaceAll("Shift", "⇧")
+    .replaceAll("+", " ");
+
 export default function App() {
   const view = new URLSearchParams(window.location.search).get("view");
   return view === "reader" ? <ReaderWindow /> : <LibraryView />;
@@ -12,7 +21,12 @@ function ReaderWindow() {
   const [runtime, setRuntime] = useState<PageDockAppInfo | null>(null);
 
   useEffect(() => {
-    window.pageDock.getAppInfo().then(setRuntime);
+    const refresh = () => {
+      window.pageDock.getAppInfo().then(setRuntime).catch(() => {});
+    };
+    refresh();
+    window.addEventListener("focus", refresh);
+    return () => window.removeEventListener("focus", refresh);
   }, []);
 
   return (
@@ -45,7 +59,7 @@ function ReaderWindow() {
           </button>
           <button type="button" onClick={() => void window.pageDock.toggleVisibility()}>
             隐藏窗口
-            <kbd>⌥ ⇧ R</kbd>
+            <kbd>{formatShortcut(runtime?.toggleShortcut || "Alt+Shift+R")}</kbd>
           </button>
         </div>
       </footer>

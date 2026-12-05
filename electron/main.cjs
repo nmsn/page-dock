@@ -21,7 +21,9 @@ let libraryWindow;
 let readerWindow;
 let activeBookId;
 let toggleShortcutRegistered = false;
+let registeredToggleShortcut = DEFAULT_TOGGLE_SHORTCUT;
 let windowStatePath;
+let settingsFilePath;
 let snappedCorner = null;
 let moveTimer;
 let resizeTimer;
@@ -34,6 +36,30 @@ const toggleReaderVisibility = () => {
   } else {
     readerWindow.show();
     readerWindow.focus();
+  }
+};
+
+const registerToggleShortcut = (accelerator) => {
+  if (toggleShortcutRegistered && accelerator === registeredToggleShortcut) return true;
+  let didRegister = false;
+  try {
+    didRegister = globalShortcut.register(accelerator, toggleReaderVisibility);
+  } catch {
+    return false;
+  }
+  if (!didRegister) return false;
+  if (toggleShortcutRegistered) globalShortcut.unregister(registeredToggleShortcut);
+  registeredToggleShortcut = accelerator;
+  toggleShortcutRegistered = true;
+  return true;
+};
+
+const persistToggleShortcut = () => {
+  if (!settingsFilePath) return;
+  try {
+    fs.writeFileSync(settingsFilePath, JSON.stringify({ toggleShortcut: registeredToggleShortcut }), "utf8");
+  } catch (error) {
+    console.warn("Could not save shortcut preference:", error.message);
   }
 };
 
@@ -405,6 +431,7 @@ ipcMain.handle("app:get-info", () => ({
   version: app.getVersion(),
   platform: process.platform,
   arch: process.arch,
+  toggleShortcut: registeredToggleShortcut,
 }));
 
 ipcMain.handle("window:toggle-visibility", (event) => {
@@ -415,6 +442,28 @@ ipcMain.handle("window:toggle-visibility", (event) => {
 ipcMain.handle("library:get-state", (event) => {
   assertLibrarySender(event);
   return { books: database.listBooks(), roots: database.listRoots() };
+});
+
+ipcMain.handle("settings:set-toggle-shortcut", (event, accelerator) => {
+  assertLibrarySender(event);
+  if (
+    typeof accelerator !== "string" ||
+    accelerator.length < 3 ||
+    accelerator.length > 80 ||
+    /\s/.test(accelerator) ||
+    accelerator.split("+").some((part) => part.length === 0)
+  ) {
+    throw new TypeError("Invalid shortcut accelerator.");
+  }
+  if (!registerToggleShortcut(accelerator)) {
+    return {
+      ok: false,
+      shortcut: registeredToggleShortcut,
+      error: "快捷键无效，或已被其他应用占用。",
+    };
+  }
+  persistToggleShortcut();
+  return { ok: true, shortcut: registeredToggleShortcut };
 });
 
 ipcMain.handle("library:choose-files", async (event) => {
@@ -511,16 +560,17 @@ app.whenReady().then(() => {
   const userDataPath = app.getPath("userData");
   fs.mkdirSync(userDataPath, { recursive: true });
   windowStatePath = path.join(userDataPath, "page-dock-window.json");
+  settingsFilePath = path.join(userDataPath, "settings.json");
   database = new LibraryDatabase(path.join(userDataPath, "page-dock.db"));
-  createLibraryWindow();
-  toggleShortcutRegistered = globalShortcut.register(
-    DEFAULT_TOGGLE_SHORTCUT,
-    toggleReaderVisibility,
-  );
-
-  if (!toggleShortcutRegistered) {
-    console.warn(`Could not register global shortcut: ${DEFAULT_TOGGLE_SHORTCUT}`);
+  let savedShortcut = DEFAULT_TOGGLE_SHORTCUT;
+  try {
+    const settings = JSON.parse(fs.readFileSync(settingsFilePath, "utf8"));
+    if (typeof settings.toggleShortcut === "string") savedShortcut = settings.toggleShortcut;
+  } catch {}
+  if (!registerToggleShortcut(savedShortcut) && !registerToggleShortcut(DEFAULT_TOGGLE_SHORTCUT)) {
+    console.warn("Could not register the global reader shortcut.");
   }
+  createLibraryWindow();
 
   app.on("activate", () => {
     if (!libraryWindow || libraryWindow.isDestroyed()) createLibraryWindow();
@@ -530,7 +580,7 @@ app.whenReady().then(() => {
 
 app.on("will-quit", () => {
   persistWindowState();
-  if (toggleShortcutRegistered) globalShortcut.unregister(DEFAULT_TOGGLE_SHORTCUT);
+  if (toggleShortcutRegistered) globalShortcut.unregister(registeredToggleShortcut);
   database?.close();
 });
 
