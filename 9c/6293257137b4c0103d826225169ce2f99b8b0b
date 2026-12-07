@@ -1,0 +1,55 @@
+src/style.css
+  s_7be8a295ff333f::t_a68a30c80f18d3 370-385
+  s_7be8a295ff333f::t_4c9fb4235beab1 387-389
+index.html
+  s_7be8a295ff333f::t_cfeeefc333463d 9
+src/reader/ReaderView.tsx
+  s_7be8a295ff333f::t_8b1accb8c3c693 1343-1365,1367-1384
+  s_7be8a295ff333f::t_00d5b04e327366 1126-1127
+  s_7be8a295ff333f::t_81acd4581f34c8 1186-1189,1193-1198,1200-1201,1205-1224
+  s_7be8a295ff333f::t_b49db49c9f42bd 22
+  s_7be8a295ff333f::t_d067e6b0b0b476 1190-1192
+  s_7be8a295ff333f::t_89eb8f1d956cda 1243
+  s_7be8a295ff333f::t_cd320357cc8b9a 102
+  s_7be8a295ff333f::t_7650fcc6a3c982 404
+  s_7be8a295ff333f::t_18d7fb24ed230b 1108,1113-1116
+  s_7be8a295ff333f::t_c2656c0e8d1a34 1125
+  s_7be8a295ff333f::t_51809562a9cc7c 1242,1244
+  s_7be8a295ff333f::t_cac5f43f8f6d32 1157,1183-1185,1233-1237,1256
+  s_7be8a295ff333f::t_5727e625e3775c 455
+  s_7be8a295ff333f::t_ec31b432ae33fb 1264
+  s_7be8a295ff333f::t_68cda4c2aecbc5 1169-1173
+  s_7be8a295ff333f::t_2f4b2017d9c8d8 162-175,181-199
+  s_7be8a295ff333f::t_d05bb9e3c846ba 1124,1138-1139,1141-1142
+  s_7be8a295ff333f::t_2a98f20075a59f 65-67,103-161
+  s_7be8a295ff333f::t_46dc4d5043207b 1225-1229
+  s_7be8a295ff333f::t_b584082e91b37e 1284-1285,1291
+  s_7be8a295ff333f::t_c47808562d16ca 176-180
+  s_7be8a295ff333f::t_aa1f4a914c7f47 1252-1255
+  s_7be8a295ff333f::t_47293726543242 68,71-74,76-87,89-101
+  s_7be8a295ff333f::t_a517f968d49723 202-213,215-219,222-248
+  s_7be8a295ff333f::t_ba06d2447528d7 1148-1155,1158-1168,1178
+  s_7be8a295ff333f::t_172fc5f48096bc 1143-1144
+  s_7be8a295ff333f::t_9fba312150c539 88
+  s_7be8a295ff333f::t_f90012276f32d3 1238-1241,1245-1249,1263
+  s_7be8a295ff333f::t_1eab19a2193002 200-201,214
+  s_7be8a295ff333f::t_10beea94b49d9e 220-221
+  s_7be8a295ff333f::t_5b55c5266c96e1 1199,1202-1204
+  s_7be8a295ff333f::t_26ceeeea82a065 69-70,75
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "9c6293257137b4c0103d826225169ce2f99b8b0b",
+  "prompts": {},
+  "sessions": {
+    "s_7be8a295ff333f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ebc8dda5-1540-43ce-9a2d-6564a97f8315",
+        "model": "cursor/auto-smart"
+      },
+      "human_author": "nmsn <136696700@qq.com>"
+    }
+  }
+}
