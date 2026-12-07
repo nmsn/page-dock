@@ -19,6 +19,7 @@ type OpenDocument = {
   format: "PDF" | "EPUB";
   buffer: ArrayBuffer;
   locator?: PageDockReaderLocator | null;
+  locationCacheKey?: string;
 };
 
 type ReaderNavigationItem = {
@@ -60,6 +61,190 @@ const flattenPdfOutline = (
     : []),
   ...flattenPdfOutline(item.items || [], depth + 1),
 ]);
+
+type EpubSection = ReturnType<Book["spine"]["get"]>;
+type EpubSearchMatch = { cfi: string; excerpt: string };
+
+// Parts of epubjs's view manager that its published types leave out: the queue it loads
+// sections on, the scroll container, its scroll adjustment for a section that changed height,
+// and the flag with which it skips a scroll event of its own making.
+type EpubManager = {
+  q: { enqueue: (task: () => void) => unknown };
+  container: HTMLElement;
+  counter: (bounds: { heightDelta: number }) => void;
+  ignore: boolean;
+};
+
+const epubManager = (rendition: Rendition) =>
+  (rendition as unknown as { manager: EpubManager }).manager;
+
+// epubjs keeps the text in place when a section above grows or shrinks by scrolling with the
+// change. Near the end of the book the browser has already pulled the scroll position back to
+// what still fits, and scrolling again on top of that pushes the target section out of view,
+// where epubjs drops it as invisible. Measure from the position held before the change instead.
+const anchorEpubScroll = (rendition: Rendition) => {
+  const manager = epubManager(rendition);
+  let positionBeforeChange: number | null = null;
+  rendition.on("rendered", (_section: unknown, view: { reframe: (width: number, height: number) => void }) => {
+    const reframe = view.reframe.bind(view);
+    view.reframe = (width, height) => {
+      positionBeforeChange = manager.container.scrollTop;
+      reframe(width, height);
+      positionBeforeChange = null;
+    };
+  });
+  const scrollWith = manager.counter.bind(manager);
+  manager.counter = (bounds) => {
+    if (positionBeforeChange === null) return scrollWith(bounds);
+    manager.container.scrollTop = positionBeforeChange + bounds.heightDelta;
+  };
+};
+
+// epubjs's Section.find() only matches inside one text node, so a phrase that an inline tag
+// (bold, link, code) splits in two is reported as missing. Match against the chapter's running
+// text instead and map every hit back to the nodes it spans.
+const searchEpubSection = (section: EpubSection, query: string, limit: number): EpubSearchMatch[] => {
+  const needle = query.replace(/\s+/g, "").toLowerCase();
+  const root = section.document?.body;
+  if (!needle || !root) return [];
+
+  // One entry per searchable character: its text node, the offset inside it, and its place in `text`.
+  const nodes: Text[] = [];
+  const owners: number[] = [];
+  const offsets: number[] = [];
+  const textOffsets: number[] = [];
+  let text = ""; // Running text with whitespace collapsed, as the chapter reads on screen
+  let haystack = ""; // `text` without whitespace and lower-cased
+  const walker = section.document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    if (/^(script|style|noscript|template)$/i.test(node.parentElement?.nodeName ?? "")) continue;
+    const value = node.textContent ?? "";
+    let pendingSpace = text.length > 0;
+    for (let offset = 0; offset < value.length; offset += 1) {
+      const character = value[offset];
+      if (/\s/.test(character)) {
+        pendingSpace = true;
+        continue;
+      }
+      if (pendingSpace) {
+        text += " ";
+        pendingSpace = false;
+      }
+      const lowered = character.toLowerCase();
+      owners.push(nodes.length);
+      offsets.push(offset);
+      textOffsets.push(text.length);
+      text += character;
+      // A few characters change length when lower-cased, which would shift every later offset.
+      haystack += lowered.length === 1 ? lowered : character;
+    }
+    nodes.push(node as Text);
+  }
+
+  const matches: EpubSearchMatch[] = [];
+  let at = haystack.indexOf(needle);
+  while (at !== -1 && matches.length < limit) {
+    const last = at + needle.length - 1;
+    const range = section.document.createRange();
+    range.setStart(nodes[owners[at]], offsets[at]);
+    range.setEnd(nodes[owners[last]], offsets[last] + 1);
+    const contextStart = Math.max(0, textOffsets[at] - 30);
+    const contextEnd = Math.min(text.length, textOffsets[last] + 1 + 30);
+    matches.push({
+      cfi: section.cfiFromRange(range),
+      excerpt: `${contextStart ? "…" : ""}${text.slice(contextStart, contextEnd)}${contextEnd < text.length ? "…" : ""}`,
+    });
+    at = haystack.indexOf(needle, last + 1);
+  }
+  return matches;
+};
+
+const EPUB_LOCATION_CACHE_PREFIX = "page-dock:epub-locations:";
+
+const getEpubLocationCacheKey = (key: string) =>
+  `${EPUB_LOCATION_CACHE_PREFIX}${encodeURIComponent(key)}`;
+
+const loadCachedEpubLocations = (book: Book, cacheKey?: string) => {
+  if (!cacheKey) return false;
+  try {
+    const serialized = localStorage.getItem(getEpubLocationCacheKey(cacheKey));
+    if (!serialized) return false;
+    book.locations.load(serialized);
+    return book.locations.length() > 1;
+  } catch (cause) {
+    console.warn("Could not load cached EPUB locations:", cause);
+    try {
+      localStorage.removeItem(getEpubLocationCacheKey(cacheKey));
+    } catch {
+      // Ignore storage failures; location generation can still recover the index.
+    }
+    return false;
+  }
+};
+
+const saveCachedEpubLocations = (book: Book, cacheKey?: string) => {
+  if (!cacheKey || book.locations.length() <= 1) return;
+  try {
+    localStorage.setItem(
+      getEpubLocationCacheKey(cacheKey),
+      book.locations.save(),
+    );
+  } catch (cause) {
+    // A very large location map can exceed localStorage. Progress still works for this session.
+    console.warn("Could not cache EPUB locations:", cause);
+  }
+};
+
+const clampEpubProgress = (value: number) => Math.min(1, Math.max(0, value));
+
+function withTimeout<T>(promise: Promise<T>, timeoutMs: number, message: string) {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(message)), timeoutMs);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (cause) => {
+        clearTimeout(timer);
+        reject(cause);
+      },
+    );
+  });
+}
+
+// locations.generate() uses an internal queue which stops advancing when one malformed
+// XHTML section rejects. Process sections ourselves so a bad chapter is skipped instead of
+// leaving the reader's progress indicator pending forever.
+const generateEpubLocationsSafely = async (book: Book, chars: number) => {
+  const locationsApi = book.locations as unknown as { break: number };
+  locationsApi.break = chars;
+  const sections: EpubSection[] = [];
+  book.spine.each((section: EpubSection) => {
+    if (section.linear) sections.push(section);
+  });
+  const locations: string[] = [];
+  let skipped = 0;
+  for (const section of sections) {
+    try {
+      const generated = await withTimeout(
+        book.locations.process(section),
+        5000,
+        `EPUB location generation timed out at ${section.href}`,
+      );
+      locations.push(...generated);
+    } catch (cause) {
+      skipped += 1;
+      console.warn(`Could not process EPUB location section ${section.href}:`, cause);
+      section.unload();
+    }
+  }
+  if (locations.length === 0) {
+    throw new Error("EPUB contains no usable text locations.");
+  }
+  book.locations.load(JSON.stringify(locations));
+  return { count: locations.length, skipped };
+};
 
 export default function ReaderView() {
   const [document, setDocument] = useState<OpenDocument | null>(null);
@@ -216,6 +401,7 @@ export default function ReaderView() {
           format: payload.book.format,
           buffer: data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength) as ArrayBuffer,
           locator: payload.locator,
+          locationCacheKey: `library:${payload.book.id}:${payload.book.size}:${payload.book.modifiedAt}`,
         });
         setZoom(payload.locator?.format === "pdf" ? payload.locator.zoom ?? 1 : 1);
       } catch (cause) {
@@ -266,6 +452,7 @@ export default function ReaderView() {
         name: file.name,
         format: extension.toUpperCase() as OpenDocument["format"],
         buffer,
+        locationCacheKey: `file:${file.name}:${file.size}:${file.lastModified}`,
       });
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "读取文件失败。");
@@ -918,10 +1105,15 @@ function EpubDocumentView({
   const onPositionRef = useRef(onPosition);
   const onNavigationItemsRef = useRef(onNavigationItems);
   const onSearchResultsRef = useRef(onSearchResults);
+  const latestLocationRef = useRef<{ cfi: string; href?: string } | null>(null);
   onPositionRef.current = onPosition;
   onNavigationItemsRef.current = onNavigationItems;
   onSearchResultsRef.current = onSearchResults;
   const [error, setError] = useState("");
+  const [epubProgress, setEpubProgress] = useState<number | null>(
+    document.locator?.format === "epub" ? document.locator.fraction ?? null : null,
+  );
+  const [locationsState, setLocationsState] = useState<"pending" | "ready" | "unavailable">("pending");
 
   useEffect(() => {
     const host = hostRef.current;
@@ -929,6 +1121,10 @@ function EpubDocumentView({
 
     let book: Book | undefined;
     let resizeObserver: ResizeObserver | undefined;
+    let resizeTimer: ReturnType<typeof setTimeout> | undefined;
+    let locationGenerationTimer: ReturnType<typeof setTimeout> | undefined;
+    let hasPosition = false;
+    let lastSize: { width: number; height: number } | null = null;
     let isActive = true;
 
     try {
@@ -939,39 +1135,133 @@ function EpubDocumentView({
       }).catch(() => {
         if (isActive) onNavigationItemsRef.current([]);
       });
+      // Pixel sizes keep epubjs from resizing on its own window listener: a resize empties every
+      // section, and one that lands while a section is still loading stalls its queue for good.
       const rendition = book.renderTo(host, {
-        width: "100%",
-        height: "100%",
-        flow: "scrolled-doc",
+        width: host.clientWidth || "100%",
+        height: host.clientHeight || "100%",
+        manager: "continuous",
+        flow: "scrolled",
         spread: "none",
       });
       renditionRef.current = rendition;
-      const handleRelocated = (location: { start: { cfi: string; href?: string; percentage: number } }) => {
+      const updateProgressFromCfi = (cfi: string) => {
+        const value = book?.locations.percentageFromCfi(cfi);
+        if (typeof value !== "number" || !Number.isFinite(value)) return null;
+        const nextProgress = clampEpubProgress(value);
+        setEpubProgress(nextProgress);
+        return nextProgress;
+      };
+      const handleRelocated = (location: { start: { cfi: string; href?: string; percentage?: number } }) => {
         if (!location?.start?.cfi) return;
+        hasPosition = true;
+        latestLocationRef.current = {
+          cfi: location.start.cfi,
+          href: location.start.href,
+        };
+        const generatedProgress = updateProgressFromCfi(location.start.cfi);
+        const progress = generatedProgress ?? (
+          typeof location.start.percentage === "number" && Number.isFinite(location.start.percentage)
+            ? clampEpubProgress(location.start.percentage)
+            : null
+        );
+        if (progress !== null) setEpubProgress(progress);
+        // epubjs skips the first scroll event after positioning, taking it to be its own. When
+        // the position did not actually move, no event follows and the skip stays armed: the
+        // reader's first scroll is dropped, and one that lands at the end of the loaded sections
+        // never brings in the next chapter.
+        epubManager(rendition).ignore = false;
         onPositionRef.current({
           format: "epub",
           cfi: location.start.cfi,
           href: location.start.href,
-          fraction: location.start.percentage,
+          ...(progress === null ? {} : { fraction: progress }),
         });
       };
       rendition.on("relocated", handleRelocated);
       const locator = document.locator?.format === "epub" ? document.locator.cfi : undefined;
+      const reportRenderError = (cause: unknown) => {
+        if (isActive) setError(cause instanceof Error ? cause.message : "EPUB 渲染失败。");
+      };
+      const prepareLocations = async () => {
+        const activeBook = book;
+        if (!activeBook) return;
+        try {
+          // rendition.display() has already opened the package and spine. Do not await book.ready
+          // here: malformed navigation in some EPUBs can leave that promise unresolved even though
+          // the reader itself is usable.
+          if (!isActive) return;
+          const loadedFromCache = loadCachedEpubLocations(
+            activeBook,
+            document.locationCacheKey,
+          );
+          if (!loadedFromCache) {
+            const generated = await generateEpubLocationsSafely(activeBook, 1000);
+            if (!isActive) return;
+            saveCachedEpubLocations(activeBook, document.locationCacheKey);
+            if (generated.skipped > 0) {
+              console.warn(`Skipped ${generated.skipped} malformed EPUB section(s) while generating progress.`);
+            }
+          }
+          if (!isActive) return;
+          setLocationsState("ready");
+          const current = latestLocationRef.current || (locator ? { cfi: locator } : null);
+          if (!current) return;
+          const progress = updateProgressFromCfi(current.cfi);
+          if (progress === null) return;
+          onPositionRef.current({
+            format: "epub",
+            cfi: current.cfi,
+            href: current.href,
+            fraction: progress,
+          });
+        } catch (cause) {
+          if (isActive) {
+            setLocationsState("unavailable");
+            console.warn("Could not generate EPUB locations:", cause);
+          }
+        }
+      };
+      // Sections start filling in above the first position as soon as the book is shown, so the
+      // scroll adjustment has to be in place before the first display, not after it.
+      void rendition.started.then(() => {
+        if (isActive) anchorEpubScroll(rendition);
+      });
       void rendition.display(locator).then(() => {
         if (!isActive) return;
         resizeObserver = new ResizeObserver(([entry]) => {
-          rendition.resize(entry.contentRect.width, entry.contentRect.height);
+          const { width, height } = entry.contentRect;
+          // Observing reports the size the book was just laid out at once up front.
+          const isResized = lastSize !== null && (lastSize.width !== width || lastSize.height !== height);
+          lastSize = { width, height };
+          if (!isResized) return;
+          // Wait for a drag to settle, then resize between the manager's own tasks so that no
+          // section is still loading when epubjs empties the stage.
+          clearTimeout(resizeTimer);
+          resizeTimer = setTimeout(() => {
+            if (!isActive) return;
+            epubManager(rendition).q.enqueue(() => {
+              if (!isActive) return;
+              rendition.resize(width, height);
+              // epubjs brings the sections back only once it has reported a position.
+              if (!hasPosition) void rendition.display(locator).catch(reportRenderError);
+            });
+          }, 150);
         });
         resizeObserver.observe(host);
-      }).catch((cause: unknown) => {
-        if (isActive) setError(cause instanceof Error ? cause.message : "EPUB 渲染失败。");
-      });
+        // Let the first chapter paint before scanning the whole EPUB for logical locations.
+        locationGenerationTimer = setTimeout(() => {
+          void prepareLocations();
+        }, 0);
+      }).catch(reportRenderError);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "EPUB 解析失败。");
     }
 
     return () => {
       isActive = false;
+      clearTimeout(resizeTimer);
+      clearTimeout(locationGenerationTimer);
       resizeObserver?.disconnect();
       renditionRef.current?.destroy();
       renditionRef.current = null;
@@ -991,24 +1281,20 @@ function EpubDocumentView({
         onSearchResultsRef.current([]);
         return;
       }
-      const sections: ReturnType<Book["spine"]["get"]>[] = [];
-      book.spine.each((section: ReturnType<Book["spine"]["get"]>) => sections.push(section));
+      const sections: EpubSection[] = [];
+      book.spine.each((section: EpubSection) => sections.push(section));
       const results: ReaderNavigationItem[] = [];
       for (const section of sections) {
         if (!isActive || results.length >= 100) break;
         try {
           await section.load(book.load.bind(book));
-          const searchableSection = section as unknown as {
-            find: (query: string) => { cfi: string; excerpt: string }[];
-          };
-          for (const match of searchableSection.find(query)) {
+          for (const match of searchEpubSection(section, query, 100 - results.length)) {
             results.push({
               format: "EPUB",
               label: `${section.href}: ${match.excerpt.slice(0, 100)}`,
               depth: 0,
               target: match.cfi,
             });
-            if (results.length >= 100) break;
           }
         } finally {
           section.unload();
@@ -1054,10 +1340,48 @@ function EpubDocumentView({
     });
   }, [navigationRequest]);
 
+  const handleProgressChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const nextProgress = clampEpubProgress(Number(event.target.value) / 100);
+    setEpubProgress(nextProgress);
+    if (locationsState !== "ready") return;
+    const book = bookRef.current;
+    const rendition = renditionRef.current;
+    if (!book || !rendition) return;
+    try {
+      const cfi = book.locations.cfiFromPercentage(nextProgress);
+      void rendition.display(cfi).catch((cause: unknown) => {
+        setError(cause instanceof Error ? cause.message : "无法跳转到阅读位置。");
+      });
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "无法跳转到阅读位置。");
+    }
+  };
+  const progressValue = Math.round((epubProgress ?? 0) * 100);
+  const progressLabel = locationsState === "pending"
+    ? "正在计算整本进度…"
+    : locationsState === "unavailable"
+      ? "整本进度不可用"
+      : `${progressValue}%`;
+
   return (
-    <div className="epub-viewport">
-      {error && <div className="reader-message error-message">{error}</div>}
-      <div className="epub-host" ref={hostRef} />
+    <div className="epub-reader-shell">
+      <div className="epub-progress-bar">
+        <input
+          type="range"
+          min="0"
+          max="100"
+          step="1"
+          value={progressValue}
+          disabled={locationsState !== "ready"}
+          aria-label="EPUB 阅读进度"
+          onChange={handleProgressChange}
+        />
+        <span>{progressLabel}</span>
+      </div>
+      <div className="epub-viewport">
+        {error && <div className="reader-message error-message">{error}</div>}
+        <div className="epub-host" ref={hostRef} />
+      </div>
     </div>
   );
 }
