@@ -267,6 +267,13 @@ export default function ReaderView() {
   const [ocrProgress, setOcrProgress] = useState("");
   const [ocrPages, setOcrPages] = useState<Record<number, PageDockOcrPage>>({});
   const [pdfViewMode, setPdfViewMode] = useState<"page" | "reflow">("page");
+  const [pdfDarkMode, setPdfDarkMode] = useState(() => {
+    try {
+      return localStorage.getItem("page-dock:pdf-dark-mode") === "true";
+    } catch {
+      return false;
+    }
+  });
   const fileInputRef = useRef<HTMLInputElement>(null);
   const pendingPositionRef = useRef<{
     bookId: string;
@@ -461,6 +468,18 @@ export default function ReaderView() {
     }
   };
 
+  const toggleDarkMode = () => {
+    setPdfDarkMode((current) => {
+      const next = !current;
+      try {
+        localStorage.setItem("page-dock:pdf-dark-mode", String(next));
+      } catch {
+        // Keep the setting for this session even if storage is unavailable.
+      }
+      return next;
+    });
+  };
+
   const adjustZoom = (delta: number) => {
     setZoom((current) => Math.min(2.5, Math.max(0.5, Math.round((current + delta) * 10) / 10)));
   };
@@ -496,6 +515,15 @@ export default function ReaderView() {
         {document && (
           <>
             <span className="document-title" title={document.name}>{document.name}</span>
+            <button
+              type="button"
+              className={`reader-theme-toggle ${pdfDarkMode ? "is-active" : ""}`}
+              aria-pressed={pdfDarkMode}
+              onClick={toggleDarkMode}
+              title="切换文档深色模式"
+            >
+              {pdfDarkMode ? "浅色模式" : "深色模式"}
+            </button>
             <div className="zoom-controls" aria-label="缩放控制">
               <button type="button" aria-label="缩小" onClick={() => adjustZoom(-0.1)}>−</button>
               <button type="button" className="zoom-value" onClick={() => setZoom(1)}>
@@ -589,6 +617,7 @@ export default function ReaderView() {
             key={`${document.name}:pdfjs`}
             document={document}
             zoom={zoom}
+            darkMode={pdfDarkMode}
             onPosition={queuePositionSave}
             onNavigationItems={handleNavigationItems}
             navigationRequest={navigationRequest}
@@ -613,6 +642,7 @@ export default function ReaderView() {
             key={`${document.name}:epubjs`}
             document={document}
             zoom={zoom}
+            darkMode={pdfDarkMode}
             onPosition={queuePositionSave}
             onNavigationItems={handleNavigationItems}
             navigationRequest={navigationRequest}
@@ -629,6 +659,7 @@ export default function ReaderView() {
 function PdfDocumentView({
   document,
   zoom,
+  darkMode,
   onPosition,
   onNavigationItems,
   navigationRequest,
@@ -649,6 +680,7 @@ function PdfDocumentView({
 }: {
   document: OpenDocument;
   zoom: number;
+  darkMode: boolean;
   onPosition: (locator: PageDockReaderLocator) => void;
   onNavigationItems: (items: ReaderNavigationItem[]) => void;
   navigationRequest: ReaderNavigationItem | null;
@@ -906,7 +938,7 @@ function PdfDocumentView({
   if (viewMode === "reflow") {
     const pages = Object.entries(ocrPages).sort(([pageA], [pageB]) => Number(pageA) - Number(pageB));
     return (
-      <div className="ocr-reflow-root">
+      <div className={`ocr-reflow-root ${darkMode ? "is-dark-mode" : ""}`}>
         {pages.length === 0 ? (
           <div className="reader-message">尚未识别页面。可先识别当前 PDF 页。</div>
         ) : pages.map(([pageNumber, result]) => (
@@ -920,7 +952,7 @@ function PdfDocumentView({
   }
 
   return (
-    <div className="pdf-scroll-root" ref={scrollRootRef} onScroll={handleScroll}>
+    <div className={`pdf-scroll-root ${darkMode ? "is-dark-mode" : ""}`} ref={scrollRootRef} onScroll={handleScroll}>
       {Array.from({ length: pdf.numPages }, (_, index) => (
         <PdfPage
           key={index + 1}
@@ -1082,6 +1114,7 @@ function PdfPage({
 function EpubDocumentView({
   document,
   zoom,
+  darkMode,
   onPosition,
   onNavigationItems,
   navigationRequest,
@@ -1091,6 +1124,7 @@ function EpubDocumentView({
 }: {
   document: OpenDocument;
   zoom: number;
+  darkMode: boolean;
   onPosition: (locator: PageDockReaderLocator) => void;
   onNavigationItems: (items: ReaderNavigationItem[]) => void;
   navigationRequest: ReaderNavigationItem | null;
@@ -1106,6 +1140,8 @@ function EpubDocumentView({
   const onNavigationItemsRef = useRef(onNavigationItems);
   const onSearchResultsRef = useRef(onSearchResults);
   const latestLocationRef = useRef<{ cfi: string; href?: string } | null>(null);
+  const darkModeRef = useRef(darkMode);
+  darkModeRef.current = darkMode;
   onPositionRef.current = onPosition;
   onNavigationItemsRef.current = onNavigationItems;
   onSearchResultsRef.current = onSearchResults;
@@ -1145,6 +1181,22 @@ function EpubDocumentView({
         spread: "none",
       });
       renditionRef.current = rendition;
+      const epubDarkTheme = `body.page-dock-dark, body.page-dock-dark * { color: #e7e7e7 !important; background-color: transparent !important; border-color: #45474b !important; }
+         body.page-dock-dark { background: #18191b !important; }
+         body.page-dock-dark a, body.page-dock-dark a * { color: #8ab4f8 !important; }
+         body.page-dock-dark img, body.page-dock-dark svg, body.page-dock-dark video, body.page-dock-dark canvas { background-color: transparent !important; }`;
+      rendition.themes.registerCss("page-dock-dark", epubDarkTheme);
+      rendition.on("rendered", (_section: unknown, view: { contents?: { addClass: (name: string) => void; removeClass: (name: string) => void; addStylesheetCss: (css: string, key: string) => boolean } }) => {
+        const contents = view.contents;
+        if (!contents) return;
+        if (darkModeRef.current) {
+          contents.addStylesheetCss(epubDarkTheme, "page-dock-dark");
+          contents.addClass("page-dock-dark");
+        } else {
+          contents.removeClass("page-dock-dark");
+        }
+      });
+      if (darkMode) rendition.themes.select("page-dock-dark");
       const updateProgressFromCfi = (cfi: string) => {
         const value = book?.locations.percentageFromCfi(cfi);
         if (typeof value !== "number" || !Number.isFinite(value)) return null;
@@ -1315,6 +1367,10 @@ function EpubDocumentView({
   useEffect(() => {
     renditionRef.current?.themes.fontSize(`${Math.round(100 * zoom)}%`);
   }, [zoom]);
+
+  useEffect(() => {
+    renditionRef.current?.themes.select(darkMode ? "page-dock-dark" : "default");
+  }, [darkMode]);
 
   useEffect(() => {
     if (navigationRequest?.format !== "EPUB") return;

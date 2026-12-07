@@ -252,6 +252,7 @@ h1 {
 }
 
 .reader-toolbar button:hover { background: #fff; }
+.reader-toolbar .reader-theme-toggle.is-active { border-color: #42454b; background: #35383e; color: #f3f3f3; }
 .file-input { display: none; }
 .reader-toc-select {
   max-width: 108px;
@@ -316,6 +317,7 @@ h1 {
   font-size: 10px;
 }
 .ocr-toolbar button { cursor: pointer; white-space: nowrap; }
+.ocr-toolbar button.is-active { border-color: #42454b; background: #35383e; color: #f3f3f3; }
 .ocr-toolbar button:disabled { cursor: default; opacity: 0.45; }
 .ocr-text-layer { position: absolute; inset: 0; pointer-events: none; }
 .ocr-text-line {
@@ -363,7 +365,17 @@ h1 {
   background: #fff;
   box-shadow: 0 1px 6px #25251f20;
 }
+.pdf-scroll-root.is-dark-mode { background: #202124; }
+.pdf-scroll-root.is-dark-mode .pdf-page-content {
+  background: #18191b;
+  filter: invert(1) hue-rotate(180deg);
+}
+.pdf-scroll-root.is-dark-mode .pdf-page-skeleton { background: #18191b; }
+.pdf-scroll-root.is-dark-mode .pdf-page-content { box-shadow: 0 1px 6px #0008; }
 .pdf-page-content canvas { display: block; }
+.ocr-reflow-root.is-dark-mode { background: #202124; color: #e7e7e7; }
+.ocr-reflow-root.is-dark-mode .ocr-reflow-page { color: #e7e7e7; }
+.ocr-reflow-root.is-dark-mode .ocr-reflow-page h2 { color: #aaa; }
 .pdf-page-content .textLayer { position: absolute; inset: 0; }
 .pdf-page-content .pdf-search-match { background: rgba(246, 204, 91, 0.5) !important; border-radius: 2px; }
 .pdf-page-skeleton { width: 100%; min-height: 420px; background: #fff; }
