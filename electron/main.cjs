@@ -224,6 +224,7 @@ const createMainWindow = (initialView = "library") => {
     minHeight: 480,
     resizable: true,
     show: false,
+    backgroundColor: "#0c0d10",
     alwaysOnTop: initialView === "reader",
     titleBarStyle: "hiddenInset",
     autoHideMenuBar: true,

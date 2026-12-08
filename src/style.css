@@ -6,7 +6,7 @@
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   --canvas: #09090b;
-  --window: #0d0e11;
+  --window: #0c0d10;
   --surface: #111216;
   --surface-raised: #191a20;
   --surface-hover: #1b1c22;
@@ -63,8 +63,7 @@ button:disabled { cursor: default; opacity: .48; }
   z-index: 8;
   height: 30px;
   flex: 0 0 30px;
-  border-bottom: 1px solid var(--border-soft);
-  background: #101115;
+  background: #0c0d10;
   -webkit-app-region: drag;
 }
 
@@ -418,7 +417,7 @@ button.popover-row:hover { background: #24252c; color: var(--text-strong); }
 :root[data-theme="light"] body,
 :root[data-theme="light"] .library-shell,
 :root[data-theme="light"] .reader-shell { background: #f5f4f0; color: #242520; }
-:root[data-theme="light"] .window-drag-region { border-color: #e7e5de; background: #fbfaf7; }
+:root[data-theme="light"] .window-drag-region { background: #f5f4f0; }
 :root[data-theme="light"] .library-surface,
 :root[data-theme="light"] .reader-view,
 :root[data-theme="light"] .reader-stage { background: #f5f4f0; }
