@@ -1,0 +1,24 @@
+src/reader/ReaderView.tsx
+  s_3401180f2ac34c::t_571f16e2d9a918 654,673-674
+src/style.css
+  s_3401180f2ac34c::t_571f16e2d9a918 29,170,179-181
+  s_3401180f2ac34c::t_310bd43e0f73e8 171,268-269
+  s_3401180f2ac34c::t_efe42776ee5982 449
+  s_3401180f2ac34c::t_4d2b1136865e44 448
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "3e83e8c07118fde1f9b5759a7720009ca45e3599",
+  "prompts": {},
+  "sessions": {
+    "s_3401180f2ac34c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2549f-f134-7220-830a-117e3efb57b6",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "nmsn <136696700@qq.com>"
+    }
+  }
+}
