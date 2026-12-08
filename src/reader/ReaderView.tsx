@@ -78,6 +78,18 @@ const EPUB_LINE_SPACINGS: Exclude<EpubLineSpacing, "book">[] = ["1.2", "1.4", "1
 const EPUB_TEXT_COLORS: EpubTextColor[] = ["#E7E7E7", "#DFDFDF", "#D8D8DC", "#D0D1D6"];
 const EPUB_SYSTEM_FONT_FAMILY = '-apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif';
 const EPUB_SYSTEM_FONT_CSS = `body.page-dock-system-font, body.page-dock-system-font * { font-family: ${EPUB_SYSTEM_FONT_FAMILY} !important; }`;
+const EPUB_ZOOM_STORAGE_KEY = "page-dock:epub-zoom";
+
+const getSavedEpubZoom = () => {
+  try {
+    const value = Number(localStorage.getItem(EPUB_ZOOM_STORAGE_KEY));
+    return Number.isFinite(value) && value > 0
+      ? Math.min(2.5, Math.max(0.5, Math.round(value * 10) / 10))
+      : 1;
+  } catch {
+    return 1;
+  }
+};
 const EPUB_LINE_SPACING_CSS = EPUB_LINE_SPACINGS.map((spacing) => {
   const className = `page-dock-line-spacing-${spacing.replace(".", "-")}`;
   return `body.${className}, body.${className} * { line-height: ${spacing} !important; }`;
@@ -463,7 +475,9 @@ export default function ReaderView({ isDarkMode }: { isDarkMode: boolean }) {
           locator: payload.locator,
           locationCacheKey: `library:${payload.book.id}:${payload.book.size}:${payload.book.modifiedAt}`,
         });
-        setZoom(payload.locator?.format === "pdf" ? payload.locator.zoom ?? 1 : 1);
+        setZoom(payload.book.format === "PDF"
+          ? (payload.locator?.format === "pdf" ? payload.locator.zoom ?? 1 : 1)
+          : getSavedEpubZoom());
       } catch (cause) {
         if (isActive) setError(cause instanceof Error ? cause.message : "加载书籍失败。");
       } finally {
@@ -487,7 +501,7 @@ export default function ReaderView({ isDarkMode }: { isDarkMode: boolean }) {
 
     setError("");
     setIsLoading(true);
-    setZoom(1);
+    setZoom(extension === "epub" ? getSavedEpubZoom() : 1);
     try {
       const buffer = await file.arrayBuffer();
       setNavigationItems([]);
@@ -547,9 +561,19 @@ export default function ReaderView({ isDarkMode }: { isDarkMode: boolean }) {
     }
   };
 
-  const adjustZoom = (delta: number) => {
-    setZoom((current) => Math.min(2.5, Math.max(0.5, Math.round((current + delta) * 10) / 10)));
+  const updateZoom = (value: number) => {
+    const nextZoom = Math.min(2.5, Math.max(0.5, Math.round(value * 10) / 10));
+    setZoom(nextZoom);
+    if (document?.format === "EPUB") {
+      try {
+        localStorage.setItem(EPUB_ZOOM_STORAGE_KEY, String(nextZoom));
+      } catch {
+        // Keep the setting for this session when local storage is unavailable.
+      }
+    }
   };
+
+  const adjustZoom = (delta: number) => updateZoom(zoom + delta);
 
   const togglePopover = (popover: "toc" | "search" | "more") => {
     setActivePopover((current) => current === popover ? null : popover);
@@ -671,7 +695,7 @@ export default function ReaderView({ isDarkMode }: { isDarkMode: boolean }) {
               <span className="ui-toolbar-separator" aria-hidden="true" />
               <div className="reader-zoom-controls" aria-label="缩放控制">
                 <button className="ui-button" type="button" aria-label="缩小" onClick={() => adjustZoom(-0.1)}>A−</button>
-                <button className="ui-button zoom-value" type="button" onClick={() => setZoom(1)}>
+                <button className="ui-button zoom-value" type="button" onClick={() => updateZoom(1)}>
                   {Math.round(zoom * 100)}%
                 </button>
                 <button className="ui-button" type="button" aria-label="放大" onClick={() => adjustZoom(0.1)}>A＋</button>
