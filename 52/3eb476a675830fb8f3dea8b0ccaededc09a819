@@ -1,0 +1,19 @@
+docs/ui-linear-dark-v2.html
+  s_ed7ea40f17bd8a::t_1e1b55b4ca1b6e 45-46
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "523eb476a675830fb8f3dea8b0ccaededc09a819",
+  "prompts": {},
+  "sessions": {
+    "s_ed7ea40f17bd8a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a25351-d6f1-7462-a76a-fe361436cda2",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "nmsn <136696700@qq.com>"
+    }
+  }
+}
