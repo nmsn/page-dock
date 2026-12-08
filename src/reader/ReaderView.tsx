@@ -9,6 +9,7 @@ import {
 } from "pdfjs-dist";
 import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import "pdfjs-dist/web/pdf_viewer.css";
+import ReaderProgressBar from "./ReaderProgressBar";
 
 GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
@@ -64,6 +65,26 @@ const flattenPdfOutline = (
 
 type EpubSection = ReturnType<Book["spine"]["get"]>;
 type EpubSearchMatch = { cfi: string; excerpt: string };
+type EpubLineSpacing = "book" | "1.2" | "1.4" | "1.6" | "1.8" | "2";
+type EpubRenderedContents = {
+  addClass: (name: string) => void;
+  removeClass: (name: string) => void;
+};
+
+const EPUB_LINE_SPACINGS: Exclude<EpubLineSpacing, "book">[] = ["1.2", "1.4", "1.6", "1.8", "2"];
+const EPUB_LINE_SPACING_CSS = EPUB_LINE_SPACINGS.map((spacing) => {
+  const className = `page-dock-line-spacing-${spacing.replace(".", "-")}`;
+  return `body.${className}, body.${className} * { line-height: ${spacing} !important; }`;
+}).join("\n");
+
+const applyEpubLineSpacing = (contents: EpubRenderedContents, spacing: EpubLineSpacing) => {
+  for (const value of EPUB_LINE_SPACINGS) {
+    contents.removeClass(`page-dock-line-spacing-${value.replace(".", "-")}`);
+  }
+  if (spacing !== "book") {
+    contents.addClass(`page-dock-line-spacing-${spacing.replace(".", "-")}`);
+  }
+};
 
 // Parts of epubjs's view manager that its published types leave out: the queue it loads
 // sections on, the scroll container, its scroll adjustment for a section that changed height,
@@ -246,11 +267,19 @@ const generateEpubLocationsSafely = async (book: Book, chars: number) => {
   return { count: locations.length, skipped };
 };
 
-export default function ReaderView() {
+export default function ReaderView({ isDarkMode }: { isDarkMode: boolean }) {
   const [document, setDocument] = useState<OpenDocument | null>(null);
   const [activePopover, setActivePopover] = useState<"toc" | "search" | "more" | null>(null);
   const [zoom, setZoom] = useState(1);
   const [pdfPageCount, setPdfPageCount] = useState(0);
+  const [epubLineSpacing, setEpubLineSpacing] = useState<EpubLineSpacing>(() => {
+    try {
+      const value = localStorage.getItem("page-dock:epub-line-spacing");
+      return value && (EPUB_LINE_SPACINGS as string[]).includes(value) ? value as EpubLineSpacing : "book";
+    } catch {
+      return "book";
+    }
+  });
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [navigationItems, setNavigationItems] = useState<ReaderNavigationItem[]>([]);
@@ -269,13 +298,6 @@ export default function ReaderView() {
   const [ocrProgress, setOcrProgress] = useState("");
   const [ocrPages, setOcrPages] = useState<Record<number, PageDockOcrPage>>({});
   const [pdfViewMode, setPdfViewMode] = useState<"page" | "reflow">("page");
-  const [pdfDarkMode, setPdfDarkMode] = useState(() => {
-    try {
-      return localStorage.getItem("page-dock:pdf-dark-mode") === "true";
-    } catch {
-      return false;
-    }
-  });
   const fileInputRef = useRef<HTMLInputElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const pendingPositionRef = useRef<{
@@ -471,16 +493,13 @@ export default function ReaderView() {
     }
   };
 
-  const toggleDarkMode = () => {
-    setPdfDarkMode((current) => {
-      const next = !current;
-      try {
-        localStorage.setItem("page-dock:pdf-dark-mode", String(next));
-      } catch {
-        // Keep the setting for this session even if storage is unavailable.
-      }
-      return next;
-    });
+  const handleEpubLineSpacingChange = (value: EpubLineSpacing) => {
+    setEpubLineSpacing(value);
+    try {
+      localStorage.setItem("page-dock:epub-line-spacing", value);
+    } catch {
+      // Keep the setting for this session when local storage is unavailable.
+    }
   };
 
   const adjustZoom = (delta: number) => {
@@ -519,7 +538,7 @@ export default function ReaderView() {
             key={`${document.name}:pdfjs`}
             document={document}
             zoom={zoom}
-            darkMode={pdfDarkMode}
+            darkMode={isDarkMode}
             onPosition={queuePositionSave}
             onNavigationItems={handleNavigationItems}
             navigationRequest={navigationRequest}
@@ -545,7 +564,8 @@ export default function ReaderView() {
             key={`${document.name}:epubjs`}
             document={document}
             zoom={zoom}
-            darkMode={pdfDarkMode}
+            darkMode={isDarkMode}
+            lineSpacing={epubLineSpacing}
             onPosition={queuePositionSave}
             onNavigationItems={handleNavigationItems}
             navigationRequest={navigationRequest}
@@ -599,19 +619,9 @@ export default function ReaderView() {
           >
             <span className="ui-glyph" aria-hidden="true">•••</span><span className="tool-label">更多</span>
           </button>
-          {document && <span className="ui-toolbar-separator" aria-hidden="true" />}
           {document && (
             <>
-              <button
-                className={`ui-button ${pdfDarkMode ? "is-active" : ""}`}
-                type="button"
-                aria-pressed={pdfDarkMode}
-                onClick={toggleDarkMode}
-                title="切换文档深色模式"
-                aria-label="切换文档深色模式"
-              >
-                <span className="ui-glyph" aria-hidden="true">◐</span>
-              </button>
+              <span className="ui-toolbar-separator" aria-hidden="true" />
               <div className="reader-zoom-controls" aria-label="缩放控制">
                 <button className="ui-button" type="button" aria-label="缩小" onClick={() => adjustZoom(-0.1)}>A−</button>
                 <button className="ui-button zoom-value" type="button" onClick={() => setZoom(1)}>
@@ -730,17 +740,34 @@ export default function ReaderView() {
               )}
             </>
           )}
+          {document?.format === "EPUB" && (
+            <>
+              <div className="popover-divider" />
+              <label className="reader-ocr-language" htmlFor="epubLineSpacing">EPUB 行距</label>
+              <select
+                id="epubLineSpacing"
+                value={epubLineSpacing}
+                onChange={(event) => handleEpubLineSpacingChange(event.target.value as EpubLineSpacing)}
+              >
+                <option value="book">按原书设置</option>
+                <option value="1.2">紧凑 · 1.2</option>
+                <option value="1.4">标准 · 1.4</option>
+                <option value="1.6">舒适 · 1.6</option>
+                <option value="1.8">宽松 · 1.8</option>
+                <option value="2">宽松 · 2.0</option>
+              </select>
+            </>
+          )}
         </section>
       )}
 
       {document?.format === "PDF" && (
-        <div className="reader-overlay reader-bottom-overlay" aria-label="PDF 阅读进度">
-          <div className="reader-bottom-panel">
-            <span className="reader-location">第 {currentPdfPage}{pdfPageCount ? ` / ${pdfPageCount}` : ""} 页</span>
-            <div className="reader-progress-track"><div className="reader-progress-fill" style={{ width: `${pdfPageCount ? (currentPdfPage / pdfPageCount) * 100 : 0}%` }} /></div>
-            <span className="reader-progress-percent">{pdfPageCount ? `${Math.round((currentPdfPage / pdfPageCount) * 100)}%` : "PDF"}</span>
-          </div>
-        </div>
+        <ReaderProgressBar
+          leadingLabel={`第 ${currentPdfPage}${pdfPageCount ? ` / ${pdfPageCount}` : ""} 页`}
+          progress={pdfPageCount ? (currentPdfPage / pdfPageCount) * 100 : 0}
+          trailingLabel={pdfPageCount ? `${Math.round((currentPdfPage / pdfPageCount) * 100)}%` : "PDF"}
+          accessibleLabel="PDF 阅读进度"
+        />
       )}
     </section>
   );
@@ -1049,7 +1076,7 @@ function PdfDocumentView({
   }
 
   return (
-    <div className={`pdf-scroll-root ${darkMode ? "is-dark-mode" : ""}`} ref={scrollRootRef} onScroll={handleScroll}>
+    <div className={`pdf-scroll-root thin-scrollbar ${darkMode ? "is-dark-mode" : ""}`} ref={scrollRootRef} onScroll={handleScroll}>
       {Array.from({ length: pdf.numPages }, (_, index) => (
         <PdfPage
           key={index + 1}
@@ -1212,6 +1239,7 @@ function EpubDocumentView({
   document,
   zoom,
   darkMode,
+  lineSpacing,
   onPosition,
   onNavigationItems,
   navigationRequest,
@@ -1222,6 +1250,7 @@ function EpubDocumentView({
   document: OpenDocument;
   zoom: number;
   darkMode: boolean;
+  lineSpacing: EpubLineSpacing;
   onPosition: (locator: PageDockReaderLocator) => void;
   onNavigationItems: (items: ReaderNavigationItem[]) => void;
   navigationRequest: ReaderNavigationItem | null;
@@ -1238,7 +1267,9 @@ function EpubDocumentView({
   const onSearchResultsRef = useRef(onSearchResults);
   const latestLocationRef = useRef<{ cfi: string; href?: string } | null>(null);
   const darkModeRef = useRef(darkMode);
+  const lineSpacingRef = useRef(lineSpacing);
   darkModeRef.current = darkMode;
+  lineSpacingRef.current = lineSpacing;
   onPositionRef.current = onPosition;
   onNavigationItemsRef.current = onNavigationItems;
   onSearchResultsRef.current = onSearchResults;
@@ -1282,15 +1313,27 @@ function EpubDocumentView({
          body.page-dock-dark { background: #18191b !important; }
          body.page-dock-dark a, body.page-dock-dark a * { color: #8ab4f8 !important; }
          body.page-dock-dark img, body.page-dock-dark svg, body.page-dock-dark video, body.page-dock-dark canvas { background-color: transparent !important; }`;
+      const epubScrollbarCss = `* { scrollbar-color: auto !important; scrollbar-width: auto !important; }
+         ::-webkit-scrollbar { width: 1px; height: 1px; }
+         ::-webkit-scrollbar-track { background: transparent; }
+         ::-webkit-scrollbar-thumb { border-radius: 999px; background: #30313a; }
+         ::-webkit-scrollbar-thumb:hover { background: #4a4c57; }
+         body.page-dock-light::-webkit-scrollbar-thumb, body.page-dock-light *::-webkit-scrollbar-thumb { background: #b8b7af; }
+         body.page-dock-light::-webkit-scrollbar-thumb:hover, body.page-dock-light *::-webkit-scrollbar-thumb:hover { background: #898a82; }`;
       rendition.themes.registerCss("page-dock-dark", epubDarkTheme);
-      rendition.on("rendered", (_section: unknown, view: { contents?: { addClass: (name: string) => void; removeClass: (name: string) => void; addStylesheetCss: (css: string, key: string) => boolean } }) => {
+      rendition.on("rendered", (_section: unknown, view: { contents?: EpubRenderedContents & { addStylesheetCss: (css: string, key: string) => boolean } }) => {
         const contents = view.contents;
         if (!contents) return;
+        contents.addStylesheetCss(epubScrollbarCss, "page-dock-scrollbars");
+        contents.addStylesheetCss(EPUB_LINE_SPACING_CSS, "page-dock-line-spacing");
+        applyEpubLineSpacing(contents, lineSpacingRef.current);
         if (darkModeRef.current) {
           contents.addStylesheetCss(epubDarkTheme, "page-dock-dark");
           contents.addClass("page-dock-dark");
+          contents.removeClass("page-dock-light");
         } else {
           contents.removeClass("page-dock-dark");
+          contents.addClass("page-dock-light");
         }
       });
       if (darkMode) rendition.themes.select("page-dock-dark");
@@ -1466,7 +1509,26 @@ function EpubDocumentView({
   }, [zoom]);
 
   useEffect(() => {
-    renditionRef.current?.themes.select(darkMode ? "page-dock-dark" : "default");
+    const rendition = renditionRef.current;
+    if (!rendition) return;
+    const contents = rendition.getContents() as unknown as EpubRenderedContents[];
+    contents.forEach((content) => applyEpubLineSpacing(content, lineSpacing));
+  }, [lineSpacing]);
+
+  useEffect(() => {
+    const rendition = renditionRef.current;
+    if (!rendition) return;
+    rendition.themes.select(darkMode ? "page-dock-dark" : "default");
+    const contents = rendition.getContents() as unknown as EpubRenderedContents[];
+    contents.forEach((content) => {
+      if (darkMode) {
+        content.addClass("page-dock-dark");
+        content.removeClass("page-dock-light");
+      } else {
+        content.removeClass("page-dock-dark");
+        content.addClass("page-dock-light");
+      }
+    });
   }, [darkMode]);
 
   useEffect(() => {
@@ -1493,8 +1555,8 @@ function EpubDocumentView({
     });
   }, [navigationRequest]);
 
-  const handleProgressChange = (event: ChangeEvent<HTMLInputElement>) => {
-    const nextProgress = clampEpubProgress(Number(event.target.value) / 100);
+  const handleProgressChange = (value: number) => {
+    const nextProgress = clampEpubProgress(value / 100);
     setEpubProgress(nextProgress);
     if (locationsState !== "ready") return;
     const book = bookRef.current;
@@ -1515,23 +1577,31 @@ function EpubDocumentView({
     : locationsState === "unavailable"
       ? "整本进度不可用"
       : `${progressValue}%`;
+  const epubPositionLabel = (() => {
+    const activeBook = bookRef.current;
+    const currentCfi = latestLocationRef.current?.cfi;
+    if (locationsState !== "ready" || !activeBook || !currentCfi) return "EPUB";
+    const index = activeBook.locations.locationFromCfi(currentCfi) as unknown as number;
+    const total = activeBook.locations.length();
+    return Number.isFinite(index) && index >= 0 && total > 0
+      ? `位置 ${index + 1} / ${total}`
+      : "EPUB";
+  })();
+  const epubProgressStatus = locationsState === "ready"
+    ? `${progressValue}%`
+    : locationsState === "pending" ? "计算中" : "不可用";
 
   return (
     <div className="epub-reader-shell">
-      <div className="epub-progress-bar">
-        <input
-          type="range"
-          min="0"
-          max="100"
-          step="1"
-          value={progressValue}
-          disabled={locationsState !== "ready"}
-          aria-label="EPUB 阅读进度"
-          onChange={handleProgressChange}
-        />
-        <span>{progressLabel}</span>
-      </div>
-      <div className="epub-viewport">
+      <ReaderProgressBar
+        leadingLabel={epubPositionLabel}
+        progress={progressValue}
+        trailingLabel={epubProgressStatus}
+        accessibleLabel={`EPUB 阅读进度：${progressLabel}`}
+        disabled={locationsState !== "ready"}
+        onChange={handleProgressChange}
+      />
+      <div className="epub-viewport thin-scrollbar">
         {error && <div className="reader-message error-message">{error}</div>}
         <div className="epub-host" ref={hostRef} />
       </div>

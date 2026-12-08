@@ -9,7 +9,13 @@ const formatBytes = (bytes: number) => {
 const getDisplayPath = (filePath: string) =>
   filePath.split(/[\\/]/).filter(Boolean).slice(-2).join("/");
 
-export default function LibraryView() {
+export default function LibraryView({
+  isDarkMode,
+  onToggleTheme,
+}: {
+  isDarkMode: boolean;
+  onToggleTheme: () => void;
+}) {
   const [library, setLibrary] = useState<PageDockLibraryState>({ books: [], roots: [] });
   const [isLoading, setIsLoading] = useState(true);
   const [isWorking, setIsWorking] = useState(false);
@@ -130,7 +136,7 @@ export default function LibraryView() {
     <main className="library-shell">
       <div className="window-drag-region" aria-hidden="true" />
       <section className="library-surface" aria-label="书籍列表">
-        <div className={`library-book-rows ${isLoading || library.books.length === 0 ? "is-empty" : ""}`}>
+        <div className={`library-book-rows thin-scrollbar ${isLoading || library.books.length === 0 ? "is-empty" : ""}`}>
           {isLoading ? (
             <div className="library-empty">正在读取书库…</div>
           ) : library.books.length === 0 ? (
@@ -187,6 +193,16 @@ export default function LibraryView() {
               disabled={isWorking}
             >
               扫描目录
+            </button>
+            <button
+              className="ui-button icon-button theme-mode-button"
+              type="button"
+              aria-label={isDarkMode ? "切换浅色模式" : "切换深色模式"}
+              aria-pressed={isDarkMode}
+              title={isDarkMode ? "切换浅色模式" : "切换深色模式"}
+              onClick={onToggleTheme}
+            >
+              {isDarkMode ? "☀" : "☾"}
             </button>
             <button
               className={`ui-button icon-button ${activePopover ? "is-active" : ""}`}
