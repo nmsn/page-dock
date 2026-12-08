@@ -259,9 +259,6 @@ export default function LibraryView({
           </section>
         )}
 
-        <div className="library-overlay library-bottom-overlay" aria-hidden="true">
-          <div className="library-bottom-panel">单击书目即可打开</div>
-        </div>
         <div className="library-hint" aria-hidden="true">移入列表显示操作</div>
 
         {(error || notice) && (

@@ -651,18 +651,7 @@ export default function ReaderView({ isDarkMode }: { isDarkMode: boolean }) {
       <div className="reader-edge-shade bottom" aria-hidden="true" />
 
       <div className="reader-overlay reader-top-overlay" aria-label="阅读工具">
-        <div className="reader-book-chip">
-          {document ? (
-            <>
-              <span className="reader-book-icon">{document.format}</span>
-              <span className="reader-book-meta">
-                <strong title={document.name}>{document.name}</strong>
-                <small>{document.path || "本地文件"}</small>
-              </span>
-            </>
-          ) : <strong>PageDock <span>/ 阅读</span></strong>}
-        </div>
-        <div className="reader-tool-group">
+        <div className="reader-tool-group reader-navigation-group">
           <button
             className="ui-button reader-back-button"
             type="button"
@@ -681,6 +670,8 @@ export default function ReaderView({ isDarkMode }: { isDarkMode: boolean }) {
           >
             <span className="ui-glyph" aria-hidden="true">☷</span><span className="tool-label">目录</span>
           </button>
+        </div>
+        <div className="reader-tool-group">
           <button
             className={`ui-button ${activePopover === "more" ? "is-active" : ""}`}
             type="button"
