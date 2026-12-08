@@ -1,0 +1,33 @@
+src/App.tsx
+  s_3401180f2ac34c::t_17c9e39194180d 46-50
+electron/preload.cjs
+  s_3401180f2ac34c::t_718b8902b1c059 19,37-43,48-49
+src/global.d.ts
+  s_3401180f2ac34c::t_718b8902b1c059 71-72
+electron/main.cjs
+  s_3401180f2ac34c::t_543d354d5224c7 108-119,144,154,157,171-206,208-210,220,222-225,227,231,247,255,257-260
+  s_3401180f2ac34c::t_7439edaa5b96e1 40,273,275,277-278,301-307,622-624,626
+  s_3401180f2ac34c::t_78f84fe890b6e7 211,213-216,218-219
+  s_3401180f2ac34c::t_94fe5778972d10 47,51-56,61-62,207,212,221,226,237-241,243-245,288,298,312,625
+  s_3401180f2ac34c::t_718b8902b1c059 492-494
+  s_3401180f2ac34c::t_4a2e566440450d 15-18,28-32,44,60
+  s_3401180f2ac34c::t_ffe2bcbe85a3ad 65
+src/library/LibraryView.tsx
+  s_3401180f2ac34c::t_17c9e39194180d 136-140
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "6516c3e2de26e1f16d270a811c668f6dd82082e6",
+  "prompts": {},
+  "sessions": {
+    "s_3401180f2ac34c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2549f-f134-7220-830a-117e3efb57b6",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "nmsn <136696700@qq.com>"
+    }
+  }
+}
