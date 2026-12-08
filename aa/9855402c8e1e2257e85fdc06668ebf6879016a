@@ -1,0 +1,27 @@
+docs/ui-linear-dark-spec.md
+  s_ed7ea40f17bd8a::t_fe8fefdca7afbc 50
+src/style.css
+  s_ed7ea40f17bd8a::t_d052b9f52bcdfd 26,185-186,204
+src/library/LibraryView.tsx
+  s_ed7ea40f17bd8a::t_5837692bfef148 176
+src/reader/ReaderView.tsx
+  s_ed7ea40f17bd8a::t_f45dd906512edb 581-588,698-704
+docs/ui-linear-dark-v2.html
+  s_ed7ea40f17bd8a::t_409693ca70408f 45-46
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "aa9855402c8e1e2257e85fdc06668ebf6879016a",
+  "prompts": {},
+  "sessions": {
+    "s_ed7ea40f17bd8a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a25351-d6f1-7462-a76a-fe361436cda2",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "nmsn <136696700@qq.com>"
+    }
+  }
+}
