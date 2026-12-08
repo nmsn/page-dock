@@ -248,7 +248,9 @@ const generateEpubLocationsSafely = async (book: Book, chars: number) => {
 
 export default function ReaderView() {
   const [document, setDocument] = useState<OpenDocument | null>(null);
+  const [activePopover, setActivePopover] = useState<"toc" | "search" | "more" | null>(null);
   const [zoom, setZoom] = useState(1);
+  const [pdfPageCount, setPdfPageCount] = useState(0);
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [navigationItems, setNavigationItems] = useState<ReaderNavigationItem[]>([]);
@@ -275,6 +277,7 @@ export default function ReaderView() {
     }
   });
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const pendingPositionRef = useRef<{
     bookId: string;
     locator: PageDockReaderLocator;
@@ -343,11 +346,13 @@ export default function ReaderView() {
   }, []);
 
   const handleNavigationRequest = (event: ChangeEvent<HTMLSelectElement>) => {
+    if (!event.target.value) return;
     const item = navigationItems[Number(event.target.value)];
     if (item) setNavigationRequest(item);
   };
 
   const handleSearchResultRequest = (event: ChangeEvent<HTMLSelectElement>) => {
+    if (!event.target.value) return;
     const item = searchResults[Number(event.target.value)];
     if (item) setNavigationRequest(item);
   };
@@ -389,6 +394,8 @@ export default function ReaderView() {
         const data = payload.data;
         setNavigationItems([]);
         setNavigationRequest(null);
+        setActivePopover(null);
+        setPdfPageCount(0);
         setSearchQuery("");
         setSubmittedSearchQuery("");
         setSearchResults([]);
@@ -443,6 +450,8 @@ export default function ReaderView() {
       const buffer = await file.arrayBuffer();
       setNavigationItems([]);
       setNavigationRequest(null);
+      setActivePopover(null);
+      setPdfPageCount(0);
       setSearchQuery("");
       setSubmittedSearchQuery("");
       setSearchResults([]);
@@ -484,132 +493,31 @@ export default function ReaderView() {
     setZoom((current) => Math.min(2.5, Math.max(0.5, Math.round((current + delta) * 10) / 10)));
   };
 
+  const togglePopover = (popover: "toc" | "search" | "more") => {
+    setActivePopover((current) => current === popover ? null : popover);
+  };
+
+  useEffect(() => {
+    if (activePopover === "search") searchInputRef.current?.focus();
+  }, [activePopover]);
+
   return (
     <section className="reader-view">
-      <div className="reader-toolbar">
-        <button type="button" onClick={() => fileInputRef.current?.click()}>
-          打开 PDF / EPUB
-        </button>
-        <input
-          ref={fileInputRef}
-          className="file-input"
-          type="file"
-          accept=".pdf,.epub,application/pdf,application/epub+zip"
-          onChange={(event) => void handleOpenFile(event.target.files?.[0])}
-        />
-        {navigationItems.length > 0 && (
-          <select
-            className="reader-toc-select"
-            aria-label="目录"
-            value=""
-            onChange={handleNavigationRequest}
-          >
-            <option value="">目录</option>
-            {navigationItems.map((item, index) => (
-              <option key={`${item.label}-${index}`} value={index}>
-                {`${"　".repeat(item.depth)}${item.label}`}
-              </option>
-            ))}
-          </select>
-        )}
-        {document && (
-          <>
-            <span className="document-title" title={document.name}>{document.name}</span>
-            <button
-              type="button"
-              className={`reader-theme-toggle ${pdfDarkMode ? "is-active" : ""}`}
-              aria-pressed={pdfDarkMode}
-              onClick={toggleDarkMode}
-              title="切换文档深色模式"
-            >
-              {pdfDarkMode ? "浅色模式" : "深色模式"}
-            </button>
-            <div className="zoom-controls" aria-label="缩放控制">
-              <button type="button" aria-label="缩小" onClick={() => adjustZoom(-0.1)}>−</button>
-              <button type="button" className="zoom-value" onClick={() => setZoom(1)}>
-                {Math.round(zoom * 100)}%
-              </button>
-              <button type="button" aria-label="放大" onClick={() => adjustZoom(0.1)}>+</button>
-            </div>
-          </>
-        )}
-      </div>
-
-      {document && (
-        <div className="reader-search-bar">
-          <input
-            type="search"
-            value={searchQuery}
-            placeholder="搜索当前文档"
-            aria-label="搜索当前文档"
-            onChange={(event) => setSearchQuery(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") runSearch();
-            }}
-          />
-          <button type="button" onClick={runSearch} disabled={!searchQuery.trim()}>
-            搜索
-          </button>
-          {searchStatus && <span className="search-status">{searchStatus}</span>}
-          {searchResults.length > 0 && (
-            <select
-              className="reader-search-results"
-              aria-label="搜索结果"
-              value=""
-              onChange={handleSearchResultRequest}
-            >
-              <option value="">跳转到结果</option>
-              {searchResults.map((item, index) => (
-                <option key={`${item.label}-${index}`} value={index}>{item.label}</option>
-              ))}
-            </select>
-          )}
-        </div>
-      )}
-
-      {document?.format === "PDF" && (
-        <div className="ocr-toolbar">
-          <select
-            aria-label="OCR 语言"
-            value={ocrLanguage}
-            onChange={(event) => setOcrLanguage(event.target.value as PageDockOcrLanguage)}
-          >
-            <option value="zh-Hans">简体中文</option>
-            <option value="en-US">English</option>
-            <option value="mixed">中英混合</option>
-          </select>
-          <button
-            type="button"
-            onClick={() => startOcr(false)}
-            disabled={!document.id || isOcrRunning}
-            title={document.id ? "识别当前 PDF 页" : "请先从本地书库打开 PDF"}
-          >
-            识别当前页
-          </button>
-          <button
-            type="button"
-            onClick={() => startOcr(true)}
-            disabled={!document.id || isOcrRunning}
-            title={document.id ? "按顺序识别整本 PDF" : "请先从本地书库打开 PDF"}
-          >
-            识别整本
-          </button>
-          {isOcrRunning && <button type="button" onClick={cancelOcr}>取消</button>}
-          {Object.keys(ocrPages).length > 0 && (
-            <button type="button" onClick={() => setPdfViewMode((mode) => mode === "page" ? "reflow" : "page")}>
-              {pdfViewMode === "page" ? "重排文字" : "返回原页"}
-            </button>
-          )}
-          {ocrProgress && <span className="search-status">{ocrProgress}</span>}
-        </div>
-      )}
+      <input
+        ref={fileInputRef}
+        className="file-input"
+        type="file"
+        accept=".pdf,.epub,application/pdf,application/epub+zip"
+        onChange={(event) => void handleOpenFile(event.target.files?.[0])}
+      />
 
       <div className="reader-stage">
         {isLoading && <div className="reader-message">正在读取文档…</div>}
         {error && <div className="reader-message error-message">{error}</div>}
         {!document && !isLoading && !error && (
           <div className="reader-message empty-reader">
-            从书库打开一本书，或选择本地 PDF / EPUB 文件。
+            <strong>从书库打开一本书</strong>
+            <span>或在悬浮工具中选择本地 PDF / EPUB 文件。</span>
           </div>
         )}
         {document?.format === "PDF" && (
@@ -630,6 +538,7 @@ export default function ReaderView() {
             ocrPage={ocrRequestPage}
             ocrPages={ocrPages}
             viewMode={pdfViewMode}
+            onPageCount={setPdfPageCount}
             onOcrPage={handleOcrPage}
             onOcrError={handleOcrError}
             onOcrProgress={handleOcrProgress}
@@ -652,6 +561,190 @@ export default function ReaderView() {
           />
         )}
       </div>
+
+      <div className="reader-edge-shade" aria-hidden="true" />
+      <div className="reader-edge-shade bottom" aria-hidden="true" />
+
+      <div className="reader-overlay reader-top-overlay" aria-label="阅读工具">
+        <div className="reader-book-chip">
+          {document ? (
+            <>
+              <span className="reader-book-icon">{document.format}</span>
+              <span className="reader-book-meta">
+                <strong title={document.name}>{document.name}</strong>
+                <small>{document.path || "本地文件"}</small>
+              </span>
+            </>
+          ) : <strong>PageDock <span>/ 阅读</span></strong>}
+        </div>
+        <div className="reader-tool-group">
+          <button
+            className="ui-button"
+            type="button"
+            disabled={!navigationItems.length}
+            aria-expanded={activePopover === "toc"}
+            aria-controls="readerTocPopover"
+            onClick={() => togglePopover("toc")}
+          >
+            <span className="ui-glyph" aria-hidden="true">☷</span><span className="tool-label">目录</span>
+          </button>
+          <button
+            className="ui-button"
+            type="button"
+            disabled={!document}
+            aria-expanded={activePopover === "search"}
+            aria-controls="readerSearchPopover"
+            onClick={() => togglePopover("search")}
+          >
+            <span className="ui-glyph" aria-hidden="true">⌕</span><span className="tool-label">搜索</span>
+          </button>
+          <button
+            className={`ui-button ${activePopover === "more" ? "is-active" : ""}`}
+            type="button"
+            aria-expanded={activePopover === "more"}
+            aria-controls="readerMorePopover"
+            onClick={() => togglePopover("more")}
+          >
+            <span className="ui-glyph" aria-hidden="true">•••</span><span className="tool-label">更多</span>
+          </button>
+          {document && <span className="ui-toolbar-separator" aria-hidden="true" />}
+          {document && (
+            <>
+              <button
+                className={`ui-button ${pdfDarkMode ? "is-active" : ""}`}
+                type="button"
+                aria-pressed={pdfDarkMode}
+                onClick={toggleDarkMode}
+                title="切换文档深色模式"
+                aria-label="切换文档深色模式"
+              >
+                <span className="ui-glyph" aria-hidden="true">◐</span>
+              </button>
+              <div className="reader-zoom-controls" aria-label="缩放控制">
+                <button className="ui-button" type="button" aria-label="缩小" onClick={() => adjustZoom(-0.1)}>A−</button>
+                <button className="ui-button zoom-value" type="button" onClick={() => setZoom(1)}>
+                  {Math.round(zoom * 100)}%
+                </button>
+                <button className="ui-button" type="button" aria-label="放大" onClick={() => adjustZoom(0.1)}>A＋</button>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+
+      {activePopover === "toc" && navigationItems.length > 0 && (
+        <section className="reader-popover reader-toc-popover" id="readerTocPopover" aria-label="目录">
+          <p className="popover-title">目录</p>
+          <select aria-label="选择章节" value="" onChange={handleNavigationRequest}>
+            <option value="">跳转到章节</option>
+            {navigationItems.map((item, index) => (
+              <option key={`${item.label}-${index}`} value={index}>
+                {`${"　".repeat(item.depth)}${item.label}`}
+              </option>
+            ))}
+          </select>
+          <div className="reader-navigation-list">
+            {navigationItems.slice(0, 6).map((item, index) => (
+              <button
+                className="popover-row"
+                key={`${item.label}-row-${index}`}
+                type="button"
+                style={{ paddingLeft: `${10 + Math.min(item.depth, 4) * 9}px` }}
+                onClick={() => setNavigationRequest(item)}
+              >
+                <span>{item.label}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {activePopover === "search" && document && (
+        <section className="reader-search-popover" id="readerSearchPopover" aria-label="文档搜索">
+          <input
+            ref={searchInputRef}
+            type="search"
+            value={searchQuery}
+            placeholder="搜索当前文档"
+            aria-label="搜索当前文档"
+            onChange={(event) => setSearchQuery(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") runSearch();
+            }}
+          />
+          <button className="ui-button ui-button-primary" type="button" onClick={runSearch} disabled={!searchQuery.trim()}>
+            搜索
+          </button>
+          {(searchStatus || searchResults.length > 0) && (
+            <div className="reader-search-results-wrap">
+              {searchStatus && <span className="reader-search-status" role="status">{searchStatus}</span>}
+              {searchResults.length > 0 && (
+                <select className="reader-search-results" aria-label="搜索结果" value="" onChange={handleSearchResultRequest}>
+                  <option value="">跳转到结果</option>
+                  {searchResults.map((item, index) => (
+                    <option key={`${item.label}-${index}`} value={index}>{item.label}</option>
+                  ))}
+                </select>
+              )}
+            </div>
+          )}
+        </section>
+      )}
+
+      {activePopover === "more" && (
+        <section className="reader-popover reader-more-popover" id="readerMorePopover" aria-label="更多阅读工具">
+          <p className="popover-title">阅读工具</p>
+          <button className="popover-row" type="button" onClick={() => fileInputRef.current?.click()}>
+            <span>打开 PDF / EPUB</span><small>选择本地文件</small>
+          </button>
+          <button className="popover-row" type="button" onClick={() => void window.pageDock.showLibrary()}>
+            <span>返回书库</span><small>切换窗口</small>
+          </button>
+          <button className="popover-row" type="button" onClick={() => void window.pageDock.toggleVisibility()}>
+            <span>隐藏阅读窗</span><small>全局快捷键</small>
+          </button>
+          {document?.format === "PDF" && (
+            <>
+              <div className="popover-divider" />
+              <label className="reader-ocr-language" htmlFor="ocrLanguage">OCR 语言</label>
+              <select
+                id="ocrLanguage"
+                value={ocrLanguage}
+                onChange={(event) => setOcrLanguage(event.target.value as PageDockOcrLanguage)}
+              >
+                <option value="zh-Hans">简体中文</option>
+                <option value="en-US">English</option>
+                <option value="mixed">中英混合</option>
+              </select>
+              <div className="reader-ocr-actions">
+                <button className="ui-button" type="button" onClick={() => startOcr(false)} disabled={!document.id || isOcrRunning}>
+                  识别当前页
+                </button>
+                <button className="ui-button" type="button" onClick={() => startOcr(true)} disabled={!document.id || isOcrRunning}>
+                  识别整本
+                </button>
+                {isOcrRunning && <button className="ui-button" type="button" onClick={cancelOcr}>取消</button>}
+              </div>
+              {ocrProgress && <p className="reader-ocr-progress" role="status">{ocrProgress}</p>}
+              {Object.keys(ocrPages).length > 0 && (
+                <button className="popover-row" type="button" onClick={() => setPdfViewMode((mode) => mode === "page" ? "reflow" : "page")}>
+                  <span>{pdfViewMode === "page" ? "重排文字" : "返回原页"}</span>
+                </button>
+              )}
+            </>
+          )}
+        </section>
+      )}
+
+      {document?.format === "PDF" && (
+        <div className="reader-overlay reader-bottom-overlay" aria-label="PDF 阅读进度">
+          <div className="reader-bottom-panel">
+            <span className="reader-location">第 {currentPdfPage}{pdfPageCount ? ` / ${pdfPageCount}` : ""} 页</span>
+            <div className="reader-progress-track"><div className="reader-progress-fill" style={{ width: `${pdfPageCount ? (currentPdfPage / pdfPageCount) * 100 : 0}%` }} /></div>
+            <span className="reader-progress-percent">{pdfPageCount ? `${Math.round((currentPdfPage / pdfPageCount) * 100)}%` : "PDF"}</span>
+          </div>
+        </div>
+      )}
     </section>
   );
 }
@@ -672,6 +765,7 @@ function PdfDocumentView({
   ocrPage,
   ocrPages,
   viewMode,
+  onPageCount,
   onOcrPage,
   onOcrError,
   onOcrProgress,
@@ -693,6 +787,7 @@ function PdfDocumentView({
   ocrPage: number;
   ocrPages: Record<number, PageDockOcrPage>;
   viewMode: "page" | "reflow";
+  onPageCount: (count: number) => void;
   onOcrPage: (page: number, result: PageDockOcrPage) => void;
   onOcrError: (message: string) => void;
   onOcrProgress: (page: number, total: number) => void;
@@ -711,6 +806,7 @@ function PdfDocumentView({
   const onOcrProgressRef = useRef(onOcrProgress);
   const onOcrCompleteRef = useRef(onOcrComplete);
   const onCurrentPageRef = useRef(onCurrentPage);
+  const onPageCountRef = useRef(onPageCount);
   onPositionRef.current = onPosition;
   onNavigationItemsRef.current = onNavigationItems;
   onSearchResultsRef.current = onSearchResults;
@@ -719,13 +815,17 @@ function PdfDocumentView({
   onOcrProgressRef.current = onOcrProgress;
   onOcrCompleteRef.current = onOcrComplete;
   onCurrentPageRef.current = onCurrentPage;
+  onPageCountRef.current = onPageCount;
 
   useEffect(() => {
     const task = getDocument({ data: new Uint8Array(document.buffer.slice(0)) });
     let isActive = true;
     task.promise.then(
       (loadedPdf) => {
-        if (isActive) setPdf(loadedPdf);
+        if (isActive) {
+          setPdf(loadedPdf);
+          onPageCountRef.current(loadedPdf.numPages);
+        }
       },
       (cause: unknown) => {
         if (isActive) {

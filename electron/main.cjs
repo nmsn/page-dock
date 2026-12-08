@@ -197,9 +197,9 @@ const scheduleResizeHandling = () => {
 const createLibraryWindow = () => {
   libraryWindow = new BrowserWindow({
     title: "PageDock Library",
-    width: 920,
-    height: 700,
-    minWidth: 720,
+    width: 480,
+    height: 680,
+    minWidth: 360,
     minHeight: 480,
     resizable: true,
     titleBarStyle: "hiddenInset",
@@ -231,8 +231,8 @@ const createReaderWindow = () => {
   readerWindow = new BrowserWindow({
     title: "PageDock Reader",
     ...initialBounds,
-    minWidth: 320,
-    minHeight: 360,
+    minWidth: 360,
+    minHeight: 480,
     resizable: true,
     show: false,
     alwaysOnTop: true,

@@ -17,6 +17,7 @@ export default function LibraryView() {
   const [notice, setNotice] = useState("");
   const [shortcutDraft, setShortcutDraft] = useState("Alt+Shift+R");
   const [isSavingShortcut, setIsSavingShortcut] = useState(false);
+  const [activePopover, setActivePopover] = useState(false);
 
   const refreshState = useCallback(async () => {
     const state = await window.pageDock.getLibraryState();
@@ -82,6 +83,15 @@ export default function LibraryView() {
     }
   };
 
+  const handleSelectBook = (book: PageDockBook) => {
+    if (isWorking) return;
+    if (book.availability === "available") {
+      void handleOpenBook(book);
+    } else {
+      void handleRelocateBook(book);
+    }
+  };
+
   const handleRelocateBook = async (book: PageDockBook) => {
     setError("");
     setIsWorking(true);
@@ -117,125 +127,133 @@ export default function LibraryView() {
   };
 
   return (
-    <main className="shell library-shell">
-      <header className="titlebar">
-        <div className="brand-mark" aria-hidden="true">P</div>
-        <div>
-          <p className="eyebrow">LOCAL LIBRARY</p>
-          <h1>PageDock</h1>
-        </div>
-      </header>
-
-      <section className="status-card library-summary">
-        <span className="status-dot" />
-        <div>
-          <p className="status-title">本地书库</p>
-          <p className="status-copy">
-            {library.books.length} 本书 · {library.roots.length} 个扫描目录
-          </p>
-        </div>
-      </section>
-
-      <div className="library-actions">
-        <button type="button" onClick={() => void handleChooseFiles()} disabled={isWorking}>
-          添加文件
-        </button>
-        <button type="button" onClick={() => void handleChooseFolders()} disabled={isWorking}>
-          添加文件夹
-        </button>
-        <button
-          type="button"
-          className="secondary-button"
-          onClick={() => void handleRefresh()}
-          disabled={isWorking || library.roots.length === 0}
-        >
-          {isWorking ? "正在扫描…" : "手动刷新"}
-        </button>
-      </div>
-
-      <section className="shortcut-settings" aria-label="全局快捷键设置">
-        <div className="shortcut-settings-copy">
-          <strong>隐藏 / 恢复阅读窗</strong>
-          <span>Electron accelerator；Alt 对应 macOS Option</span>
-        </div>
-        <input
-          aria-label="全局快捷键组合"
-          value={shortcutDraft}
-          placeholder="Alt+Shift+R"
-          onChange={(event) => setShortcutDraft(event.target.value)}
-        />
-        <button type="button" onClick={() => void handleSaveShortcut()} disabled={isSavingShortcut}>
-          {isSavingShortcut ? "保存中…" : "保存"}
-        </button>
-      </section>
-
-      {library.roots.length > 0 && (
-        <section className="library-roots" aria-label="已扫描目录">
-          {library.roots.map((root) => (
-            <span className="root-chip" key={root.path} title={root.path}>
-              {getDisplayPath(root.path)}
-            </span>
-          ))}
-        </section>
-      )}
-
-      {(error || notice) && (
-        <p className={error ? "library-feedback error-message" : "library-feedback"} role="status">
-          {error || notice}
-        </p>
-      )}
-
-      <section className="library-list" aria-label="书籍列表">
-        <div className="library-list-header">
-          <span>书名</span>
-          <span>格式</span>
-          <span>大小</span>
-          <span>状态</span>
-          <span />
-        </div>
-        {isLoading ? (
-          <div className="library-empty">正在读取书库…</div>
-        ) : library.books.length === 0 ? (
-          <div className="library-empty">
-            <strong>书库还是空的</strong>
-            <span>添加 PDF/EPUB 文件，或选择一个目录进行递归扫描。</span>
-          </div>
-        ) : (
-          <div className="library-book-rows">
-            {library.books.map((book) => (
+    <main className="library-shell">
+      <div className="window-drag-region" aria-hidden="true" />
+      <section className="library-surface" aria-label="书籍列表">
+        <div className={`library-book-rows ${isLoading || library.books.length === 0 ? "is-empty" : ""}`}>
+          {isLoading ? (
+            <div className="library-empty">正在读取书库…</div>
+          ) : library.books.length === 0 ? (
+            <div className="library-empty">
+              <strong>书库还是空的</strong>
+              <span>添加 PDF/EPUB 文件，或选择一个目录进行递归扫描。</span>
+            </div>
+          ) : (
+            library.books.map((book) => (
               <article
                 className={`library-book-row ${book.availability === "missing" ? "is-missing" : ""}`}
                 key={book.id}
-                onDoubleClick={() => void handleOpenBook(book)}
+                role="button"
+                tabIndex={isWorking ? -1 : 0}
+                aria-disabled={isWorking}
+                onClick={() => handleSelectBook(book)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" || event.key === " ") {
+                    event.preventDefault();
+                    handleSelectBook(book);
+                  }
+                }}
+                aria-label={`${book.title}${book.availability === "missing" ? "，文件缺失，点击重新定位" : "，点击打开"}`}
               >
-                <div className="library-book-title">
+                <span className="library-book-title">
                   <strong title={book.title}>{book.title}</strong>
                   <span title={book.path}>{getDisplayPath(book.path)}</span>
-                </div>
+                </span>
                 <span className="format-pill">{book.format}</span>
                 <span className="book-size">{formatBytes(book.size)}</span>
-                <span className="book-status">
-                  {book.availability === "available" ? "可用" : "文件缺失"}
-                </span>
-                <button
-                  className="open-book-button"
-                  type="button"
-                  disabled={isWorking}
-                  onClick={() => void (book.availability === "available"
-                    ? handleOpenBook(book)
-                    : handleRelocateBook(book))}
-                >
-                  {book.availability === "available" ? "打开" : "重新定位"}
-                </button>
               </article>
-            ))}
+            ))
+          )}
+        </div>
+
+        <div className="library-edge-shade" aria-hidden="true" />
+        <div className="library-edge-shade bottom" aria-hidden="true" />
+
+        <div className="library-overlay library-top-overlay" aria-label="书库操作">
+          <div className="library-brand-chip">PageDock <span>/ 书库</span></div>
+          <div className="library-tool-group">
+            <button
+              className="ui-button ui-button-primary"
+              type="button"
+              onClick={() => void handleChooseFiles()}
+              disabled={isWorking}
+            >
+              <span aria-hidden="true">＋</span> 文件
+            </button>
+            <button
+              className="ui-button"
+              type="button"
+              onClick={() => void handleChooseFolders()}
+              disabled={isWorking}
+            >
+              扫描目录
+            </button>
+            <button
+              className={`ui-button icon-button ${activePopover ? "is-active" : ""}`}
+              type="button"
+              aria-label="更多书库操作"
+              aria-expanded={activePopover}
+              aria-controls="libraryMorePopover"
+              onClick={() => setActivePopover((active) => !active)}
+            >
+              •••
+            </button>
           </div>
+        </div>
+
+        {activePopover && (
+          <section className="library-popover" id="libraryMorePopover" aria-label="更多书库操作">
+            <p className="popover-title">书库设置</p>
+            <div className="popover-row"><span>书目</span><small>{library.books.length} 本</small></div>
+            <div className="popover-row"><span>扫描目录</span><small>{library.roots.length} 个</small></div>
+            <div className="popover-divider" />
+            <label className="shortcut-label" htmlFor="libraryShortcut">隐藏 / 恢复阅读窗</label>
+            <input
+              id="libraryShortcut"
+              aria-label="全局快捷键组合"
+              value={shortcutDraft}
+              placeholder="Alt+Shift+R"
+              onChange={(event) => setShortcutDraft(event.target.value)}
+            />
+            <button
+              className="ui-button ui-button-primary shortcut-save-button"
+              type="button"
+              onClick={() => void handleSaveShortcut()}
+              disabled={isSavingShortcut}
+            >
+              {isSavingShortcut ? "保存中…" : "保存快捷键"}
+            </button>
+            {library.roots.length > 0 && (
+              <div className="popover-roots" aria-label="已扫描目录">
+                {library.roots.map((root) => (
+                  <span className="root-chip" key={root.path} title={root.path}>
+                    {getDisplayPath(root.path)}
+                  </span>
+                ))}
+              </div>
+            )}
+            <button
+              className="popover-row popover-action-row"
+              type="button"
+              onClick={() => void handleRefresh()}
+              disabled={isWorking || library.roots.length === 0}
+            >
+              <span>{isWorking ? "正在刷新…" : "手动刷新目录"}</span><small>⌘ R</small>
+            </button>
+          </section>
+        )}
+
+        <div className="library-overlay library-bottom-overlay" aria-hidden="true">
+          <div className="library-bottom-panel">单击书目即可打开</div>
+        </div>
+        <div className="library-hint" aria-hidden="true">移入列表显示操作</div>
+
+        {(error || notice) && (
+          <p className={`library-toast ${error ? "is-error" : ""}`} role="status" aria-live="polite">
+            {error || notice}
+          </p>
         )}
       </section>
-
-      <footer className="footer library-footer">
-        <span>原文件保留在当前路径 · 手动刷新目录以检查变化</span>
-      </footer>
     </main>
   );
 }
