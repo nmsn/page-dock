@@ -17,8 +17,8 @@ const CORNER_INSET = 12;
 const VALID_CORNERS = new Set(["top-left", "top-right", "bottom-left", "bottom-right"]);
 
 let database;
-let libraryWindow;
-let readerWindow;
+let mainWindow;
+let activeView = "library";
 let activeBookId;
 let toggleShortcutRegistered = false;
 let registeredToggleShortcut = DEFAULT_TOGGLE_SHORTCUT;
@@ -28,22 +28,32 @@ let snappedCorner = null;
 let moveTimer;
 let resizeTimer;
 let persistTimer;
+let pendingPersistWindow;
 
-const toggleReaderVisibility = () => {
-  if (!readerWindow || readerWindow.isDestroyed()) return;
-  if (readerWindow.isVisible()) {
-    readerWindow.hide();
+const toggleWindowVisibility = () => {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  if (mainWindow.isVisible()) {
+    mainWindow.hide();
   } else {
-    readerWindow.show();
-    readerWindow.focus();
+    mainWindow.show();
+    mainWindow.focus();
   }
+};
+
+const setActiveView = (view) => {
+  activeView = view;
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  if (view === "reader") mainWindow.setAlwaysOnTop(true, "floating");
+  else mainWindow.setAlwaysOnTop(false);
+  mainWindow.setTitle(view === "reader" ? "PageDock Reader" : "PageDock Library");
+  mainWindow.webContents.send("view:change", view);
 };
 
 const registerToggleShortcut = (accelerator) => {
   if (toggleShortcutRegistered && accelerator === registeredToggleShortcut) return true;
   let didRegister = false;
   try {
-    didRegister = globalShortcut.register(accelerator, toggleReaderVisibility);
+    didRegister = globalShortcut.register(accelerator, toggleWindowVisibility);
   } catch {
     return false;
   }
@@ -102,8 +112,8 @@ const getCornerBounds = (bounds, workArea, corner) => {
 };
 
 const clampBoundsToWorkArea = (bounds, workArea) => {
-  const width = Math.min(Math.max(bounds.width, 320), workArea.width);
-  const height = Math.min(Math.max(bounds.height, 360), workArea.height);
+  const width = Math.min(Math.max(bounds.width, 360), workArea.width);
+  const height = Math.min(Math.max(bounds.height, 480), workArea.height);
   return {
     width,
     height,
@@ -131,12 +141,12 @@ const readWindowState = () => {
   }
 };
 
-const persistWindowState = () => {
-  if (!readerWindow || readerWindow.isDestroyed() || !windowStatePath) return;
+const persistWindowState = (browserWindow) => {
+  if (!browserWindow || browserWindow.isDestroyed() || !windowStatePath) return;
   try {
     fs.writeFileSync(
       windowStatePath,
-      JSON.stringify({ ...readerWindow.getBounds(), corner: snappedCorner }),
+      JSON.stringify({ ...browserWindow.getBounds(), corner: snappedCorner }),
       "utf8",
     );
   } catch (error) {
@@ -144,9 +154,10 @@ const persistWindowState = () => {
   }
 };
 
-const schedulePersist = () => {
+const schedulePersist = (browserWindow) => {
   if (persistTimer) clearTimeout(persistTimer);
-  persistTimer = setTimeout(persistWindowState, 250);
+  pendingPersistWindow = browserWindow;
+  persistTimer = setTimeout(() => persistWindowState(pendingPersistWindow), 250);
 };
 
 const findNearbyCorner = (bounds, workArea) => {
@@ -165,80 +176,57 @@ const findNearbyCorner = (bounds, workArea) => {
   return nearest;
 };
 
-const scheduleMoveHandling = () => {
+const scheduleMoveHandling = (browserWindow) => {
   if (moveTimer) clearTimeout(moveTimer);
   moveTimer = setTimeout(() => {
-    if (!readerWindow || readerWindow.isDestroyed()) return;
-    const bounds = readerWindow.getBounds();
+    if (!browserWindow || browserWindow.isDestroyed()) return;
+    const bounds = browserWindow.getBounds();
     const workArea = screen.getDisplayMatching(bounds).workArea;
     const snap = findNearbyCorner(bounds, workArea);
     snappedCorner = snap?.corner || null;
     if (snap && (bounds.x !== snap.target.x || bounds.y !== snap.target.y)) {
-      readerWindow.setBounds(snap.target);
+      browserWindow.setBounds(snap.target);
     }
-    schedulePersist();
+    schedulePersist(browserWindow);
   }, 140);
 };
 
-const scheduleResizeHandling = () => {
+const scheduleResizeHandling = (browserWindow) => {
   if (resizeTimer) clearTimeout(resizeTimer);
   resizeTimer = setTimeout(() => {
-    if (!readerWindow || readerWindow.isDestroyed()) return;
-    const bounds = readerWindow.getBounds();
+    if (!browserWindow || browserWindow.isDestroyed()) return;
+    const bounds = browserWindow.getBounds();
     if (snappedCorner) {
       const workArea = screen.getDisplayMatching(bounds).workArea;
       const target = getCornerBounds(bounds, workArea, snappedCorner);
-      if (bounds.x !== target.x || bounds.y !== target.y) readerWindow.setBounds(target);
+      if (bounds.x !== target.x || bounds.y !== target.y) browserWindow.setBounds(target);
     }
-    schedulePersist();
+    schedulePersist(browserWindow);
   }, 120);
 };
 
-const createLibraryWindow = () => {
-  libraryWindow = new BrowserWindow({
-    title: "PageDock Library",
-    width: 480,
-    height: 680,
-    minWidth: 360,
-    minHeight: 480,
-    resizable: true,
-    titleBarStyle: "hiddenInset",
-    autoHideMenuBar: true,
-    webPreferences: {
-      preload: path.join(__dirname, "preload.cjs"),
-      contextIsolation: true,
-      nodeIntegration: false,
-      sandbox: true,
-    },
-  });
-  libraryWindow.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
-  void loadView(libraryWindow, "library");
-  libraryWindow.on("closed", () => {
-    libraryWindow = undefined;
-  });
-};
+const createMainWindow = (initialView = "library") => {
+  if (mainWindow && !mainWindow.isDestroyed()) return mainWindow;
+  activeView = initialView;
 
-const createReaderWindow = () => {
   const saved = readWindowState();
-  const reference = saved || { x: 0, y: 0, width: 480, height: 680 };
-  const display = saved ? screen.getDisplayMatching(reference) : screen.getPrimaryDisplay();
-  const bounds = clampBoundsToWorkArea(reference, display.workArea);
+  const display = saved ? screen.getDisplayMatching(saved) : screen.getPrimaryDisplay();
+  const bounds = saved ? clampBoundsToWorkArea(saved, display.workArea) : null;
   snappedCorner = saved?.corner || null;
-  const initialBounds = snappedCorner
-    ? getCornerBounds(bounds, display.workArea, snappedCorner)
-    : bounds;
-
-  readerWindow = new BrowserWindow({
-    title: "PageDock Reader",
+  const initialBounds = bounds
+    ? (snappedCorner ? getCornerBounds(bounds, display.workArea, snappedCorner) : bounds)
+    : {};
+  mainWindow = new BrowserWindow({
+    title: initialView === "reader" ? "PageDock Reader" : "PageDock Library",
     ...initialBounds,
+    ...(bounds ? {} : { width: 480, height: 680 }),
     minWidth: 360,
     minHeight: 480,
     resizable: true,
     show: false,
-    alwaysOnTop: true,
+    alwaysOnTop: initialView === "reader",
     titleBarStyle: "hiddenInset",
     autoHideMenuBar: true,
-    visibleOnAllWorkspaces: false,
     webPreferences: {
       preload: path.join(__dirname, "preload.cjs"),
       contextIsolation: true,
@@ -246,24 +234,21 @@ const createReaderWindow = () => {
       sandbox: true,
     },
   });
-  readerWindow.setAlwaysOnTop(true, "floating");
-  readerWindow.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
-  readerWindow.on("move", scheduleMoveHandling);
-  readerWindow.on("resize", scheduleResizeHandling);
-  readerWindow.on("close", () => {
-    if (moveTimer) clearTimeout(moveTimer);
-    if (resizeTimer) clearTimeout(resizeTimer);
-    if (persistTimer) clearTimeout(persistTimer);
-    persistWindowState();
+  if (initialView === "reader") mainWindow.setAlwaysOnTop(true, "floating");
+  mainWindow.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  mainWindow.on("move", () => scheduleMoveHandling(mainWindow));
+  mainWindow.on("resize", () => scheduleResizeHandling(mainWindow));
+  mainWindow.on("close", () => persistWindowState(mainWindow));
+  mainWindow.once("ready-to-show", () => {
+    mainWindow?.show();
   });
-  readerWindow.on("closed", () => {
-    readerWindow = undefined;
+  mainWindow.on("closed", () => {
+    mainWindow = undefined;
     activeBookId = undefined;
+    activeView = "library";
   });
-  readerWindow.once("ready-to-show", () => {
-    readerWindow?.show();
-  });
-  void loadView(readerWindow, "reader");
+  void loadView(mainWindow, initialView);
+  return mainWindow;
 };
 
 const openReader = (bookId) => {
@@ -273,24 +258,20 @@ const openReader = (bookId) => {
   activeBookId = book.id;
   database.markRead(book.id);
 
-  if (!readerWindow || readerWindow.isDestroyed()) {
-    createReaderWindow();
-  } else {
-    readerWindow.webContents.send("book:open", book.id);
-    readerWindow.show();
-    readerWindow.focus();
-  }
-  libraryWindow?.hide();
+  if (!mainWindow || mainWindow.isDestroyed()) createMainWindow("reader");
+  else setActiveView("reader");
+  mainWindow?.show();
+  mainWindow?.focus();
 };
 
 const assertLibrarySender = (event) => {
-  if (!libraryWindow || event.sender !== libraryWindow.webContents) {
+  if (!mainWindow || event.sender !== mainWindow.webContents || activeView !== "library") {
     throw new Error("Library IPC request came from an untrusted window.");
   }
 };
 
 const assertReaderSender = (event) => {
-  if (!readerWindow || event.sender !== readerWindow.webContents) {
+  if (!mainWindow || event.sender !== mainWindow.webContents) {
     throw new Error("Reader IPC request came from an untrusted window.");
   }
 };
@@ -436,7 +417,7 @@ ipcMain.handle("app:get-info", () => ({
 
 ipcMain.handle("window:toggle-visibility", (event) => {
   assertReaderSender(event);
-  toggleReaderVisibility();
+  toggleWindowVisibility();
 });
 
 ipcMain.handle("library:get-state", (event) => {
@@ -468,7 +449,7 @@ ipcMain.handle("settings:set-toggle-shortcut", (event, accelerator) => {
 
 ipcMain.handle("library:choose-files", async (event) => {
   assertLibrarySender(event);
-  const result = await dialog.showOpenDialog(libraryWindow, {
+  const result = await dialog.showOpenDialog(mainWindow, {
     title: "Add PDF or EPUB files",
     properties: ["openFile", "multiSelections"],
     filters: [{ name: "PDF and EPUB", extensions: ["pdf", "epub"] }],
@@ -479,7 +460,7 @@ ipcMain.handle("library:choose-files", async (event) => {
 
 ipcMain.handle("library:choose-folders", async (event) => {
   assertLibrarySender(event);
-  const result = await dialog.showOpenDialog(libraryWindow, {
+  const result = await dialog.showOpenDialog(mainWindow, {
     title: "Add library folders",
     properties: ["openDirectory", "multiSelections"],
   });
@@ -500,7 +481,7 @@ ipcMain.handle("library:relocate-book", async (event, bookId) => {
   const book = database.getBook(bookId);
   if (!book) throw new Error("Book not found in the library.");
   const extension = book.format.toLowerCase();
-  const result = await dialog.showOpenDialog(libraryWindow, {
+  const result = await dialog.showOpenDialog(mainWindow, {
     title: "Locate the missing book file",
     properties: ["openFile"],
     filters: [{ name: book.format, extensions: [extension] }],
@@ -522,22 +503,14 @@ ipcMain.handle("library:open-book", (event, bookId) => {
 
 ipcMain.handle("library:show", (event) => {
   assertReaderSender(event);
-  if (!libraryWindow || libraryWindow.isDestroyed()) createLibraryWindow();
-  libraryWindow.show();
-  libraryWindow.focus();
-  readerWindow?.hide();
+  if (!mainWindow || mainWindow.isDestroyed()) createMainWindow("library");
+  else setActiveView("library");
+  mainWindow?.show();
+  mainWindow?.focus();
 });
 
 ipcMain.handle("reader:get-current-book", async (event) => {
   assertReaderSender(event);
-  return readCurrentBook();
-});
-
-ipcMain.handle("reader:load-book", async (event, bookId) => {
-  assertReaderSender(event);
-  if (typeof bookId !== "string" || bookId.length > 64 || bookId !== activeBookId) {
-    throw new TypeError("Invalid book identifier.");
-  }
   return readCurrentBook();
 });
 
@@ -570,16 +543,16 @@ app.whenReady().then(() => {
   if (!registerToggleShortcut(savedShortcut) && !registerToggleShortcut(DEFAULT_TOGGLE_SHORTCUT)) {
     console.warn("Could not register the global reader shortcut.");
   }
-  createLibraryWindow();
+  createMainWindow();
 
   app.on("activate", () => {
-    if (!libraryWindow || libraryWindow.isDestroyed()) createLibraryWindow();
-    else libraryWindow.show();
+    if (!mainWindow || mainWindow.isDestroyed()) createMainWindow();
+    else mainWindow.show();
   });
 });
 
 app.on("will-quit", () => {
-  persistWindowState();
+  persistWindowState(mainWindow);
   if (toggleShortcutRegistered) globalShortcut.unregister(registeredToggleShortcut);
   database?.close();
 });

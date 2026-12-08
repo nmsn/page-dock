@@ -12,11 +12,10 @@ const INVOKE_CHANNELS = new Set([
   "library:open-book",
   "library:show",
   "reader:get-current-book",
-  "reader:load-book",
   "reader:save-position",
   "reader:run-ocr",
 ]);
-const EVENT_CHANNELS = new Set(["book:open"]);
+const EVENT_CHANNELS = new Set(["view:change"]);
 
 const invoke = (channel, ...args) => {
   if (!INVOKE_CHANNELS.has(channel)) {
@@ -46,8 +45,7 @@ contextBridge.exposeInMainWorld("pageDock", {
   openBook: (bookId) => invoke("library:open-book", bookId),
   showLibrary: () => invoke("library:show"),
   getCurrentBook: () => invoke("reader:get-current-book"),
-  loadBook: (bookId) => invoke("reader:load-book", bookId),
   savePosition: (bookId, locator) => invoke("reader:save-position", bookId, locator),
   runOcr: (request) => invoke("reader:run-ocr", request),
-  onBookOpen: (callback) => on("book:open", callback),
+  onViewChange: (callback) => on("view:change", callback),
 });

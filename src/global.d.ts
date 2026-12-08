@@ -76,9 +76,8 @@ interface Window {
     openBook: (bookId: string) => Promise<void>;
     showLibrary: () => Promise<void>;
     getCurrentBook: () => Promise<PageDockBookPayload | null>;
-    loadBook: (bookId: string) => Promise<PageDockBookPayload | null>;
     savePosition: (bookId: string, locator: PageDockReaderLocator) => Promise<void>;
     runOcr: (request: { bookId: string; page: number; language: PageDockOcrLanguage; imageData?: Uint8Array }) => Promise<PageDockOcrResponse>;
-    onBookOpen: (callback: (bookId: string) => void) => () => void;
+    onViewChange: (callback: (view: "library" | "reader") => void) => () => void;
   };
 }

@@ -378,13 +378,11 @@ export default function ReaderView() {
 
   useEffect(() => {
     let isActive = true;
-    const loadLibraryBook = async (bookId?: string) => {
+    const loadLibraryBook = async () => {
       setIsLoading(true);
       setError("");
       try {
-        const payload = bookId
-          ? await window.pageDock.loadBook(bookId)
-          : await window.pageDock.getCurrentBook();
+        const payload = await window.pageDock.getCurrentBook();
         if (!isActive || !payload) return;
         if (!payload.data) {
           setDocument(null);
@@ -425,13 +423,9 @@ export default function ReaderView() {
       }
     };
 
-    const unsubscribe = window.pageDock.onBookOpen((bookId) => {
-      void loadLibraryBook(bookId);
-    });
     void loadLibraryBook();
     return () => {
       isActive = false;
-      unsubscribe();
     };
   }, []);
 

@@ -22,11 +22,11 @@
 | 平台和硬件 | macOS，Apple Silicon，先匹配开发机当前系统 |
 | 分发 | 自用开发版；不建设 App Store、签名公证和自动更新流程 |
 | 应用技术栈 | Electron + React + TypeScript |
-| 主窗口 | 书库窗口 + 独立阅读浮窗 |
-| 浮窗 | 始终置顶；拖到当前显示器四角附近自动吸附；窗口可自由拖动和调整大小 |
+| 主窗口 | 单一 BrowserWindow；书库列表与阅读器为两种视图 |
+| 阅读模式 | 始终置顶；拖到当前显示器四角附近自动吸附；窗口可自由拖动和调整大小 |
 | 显示器/全屏 | 按当前显示器吸附；不跨 macOS 桌面空间，不覆盖全屏应用 |
-| 隐藏 | 阅读窗按钮或可修改的全局快捷键；切换焦点时不自动隐藏 |
-| 阅读窗持久化 | 记住最后一次的尺寸、角落和缩放状态 |
+| 隐藏 | 当前阅读视图按钮或可修改的全局快捷键；切换焦点时不自动隐藏 |
+| 窗口持久化 | 书库和阅读视图共用同一位置与尺寸，恢复最后一次的角落和 bounds |
 | 书籍来源 | 单文件打开或递归扫描用户选定目录；仅手动刷新，不常驻监视目录 |
 | 文件存储 | 默认引用原文件，不复制到应用私有书库 |
 | 文件丢失 | 保留书目和阅读记录，提示文件不可用并允许重新定位 |
@@ -94,8 +94,7 @@ Kookit 的公开代码中，普通 EPUB 由 `EpubRender` 处理，固定版式 E
 ```mermaid
 flowchart LR
     User[用户]
-    Library[书库窗口\nReact]
-    Reader[浮窗阅读窗口\nReact]
+    Window[单一主窗口\nReact：书库 / 阅读视图]
     Main[Electron 主进程]
     DB[(SQLite\n用户数据目录)]
     Files[原始 PDF / EPUB\n用户目录]
@@ -105,20 +104,20 @@ flowchart LR
     OCR[Swift OCR helper\nApple Vision]
     Cache[(OCR 缓存文件)]
 
-    User --> Library
-    Library -->|受限 IPC：扫描/打开| Main
+    User --> Window
+    Window -->|受限 IPC：扫描/打开| Main
     Main --> DB
     Main --> Files
-    Main --> Reader
-    Reader --> Engine
+    Main --> Window
+    Window --> Engine
     Engine --> PDFJS
     Engine --> EPUB
-    Reader -->|OCR 页面请求| Main
+    Window -->|OCR 页面请求| Main
     Main --> OCR
     OCR -->|文本 + 坐标| Main
     Main --> Cache
-    Main -->|IPC 结果| Reader
-    Reader -->|阅读位置| Main
+    Main -->|IPC 结果| Window
+    Window -->|阅读位置| Main
     Main --> DB
 ```
 
@@ -126,7 +125,7 @@ flowchart LR
 
 **Electron 主进程**
 
-- 创建书库和阅读器窗口，控制置顶、角落吸附、窗口显隐和全局快捷键。
+- 创建并管理单一主窗口；根据书库/阅读模式切换置顶，控制角落吸附、窗口显隐和全局快捷键。
 - 通过文件选择器取得文件/目录授权，扫描目录、读取 stat、更新书目记录。
 - 独占 SQLite 写入，验证 renderer 发来的 IPC 参数。
 - 启动和管理 Swift OCR helper，执行超时、取消、临时文件清理与缓存写入。
@@ -173,14 +172,13 @@ native/vision-ocr/          # Swift Vision helper 源码
 
 ### 6.1 窗口结构
 
-- **书库窗口**：管理目录、刷新书库、搜索书目、打开 PDF/EPUB、查看最近阅读。
-- **阅读浮窗**：单独的 Electron `BrowserWindow`，与书库窗口分离；切换或关闭浮窗不丢失阅读位置。
-- 首版使用不透明浮窗，不做透明伪装或跨全屏覆盖。
-- Reader 使用可调整大小的窗口和精简标题/工具栏；拖动区域与工具按钮分开设置，按钮不应触发窗口拖动。
+- **单一主窗口**：React 在书库列表和阅读视图之间切换；阅读视图置顶，书库视图恢复普通层级。窗口切换不新建原生窗口，bounds 和角落吸附状态保持不变。
+- 使用不透明窗口，不做透明伪装或跨全屏覆盖。
+- 主窗口可调整大小；拖动区域与工具按钮分开设置，按钮不应触发窗口拖动。
 
 ### 6.2 角落吸附
 
-1. 监听阅读窗结束拖动后的 bounds。
+1. 监听主窗口结束拖动后的 bounds；书库和阅读视图共享吸附状态。
 2. 使用窗口中心点确定目标显示器；读取该显示器 `workArea`，避免菜单栏和 Dock。
 3. 若窗口边界距某个角落小于吸附阈值（建议 24 points），将其贴到相应角落并保留 12 points 内边距。
 4. 窗口拖离角落后解除吸附；吸附只是位置快捷操作，窗口仍可自由移动。
@@ -189,13 +187,13 @@ native/vision-ocr/          # Swift Vision helper 源码
 
 ### 6.3 置顶和显隐
 
-- 阅读窗通过 Electron `setAlwaysOnTop(true, "floating")` 设为普通窗口层级之上。
+- 阅读视图通过 Electron `setAlwaysOnTop(true, "floating")` 将主窗口设为普通窗口层级之上；返回书库时恢复普通层级。
 - 默认只在当前 macOS 桌面空间显示；不设置跨所有 Spaces 可见。
 - 不进入其他应用的全屏 Space，也不覆盖全屏应用。
 - 全局快捷键由主进程 `globalShortcut` 注册；默认建议 `Option+Shift+R`，设置页允许更改。
 - 注册失败时提示组合冲突，并允许重试；窗口关闭时解除已注册的快捷键。
-- 快捷键和窗体按钮共用同一个 `toggleReaderVisibility` 状态路径。
-- 切换焦点不隐藏浮窗；快捷键/按钮是唯一隐藏触发器。
+- 快捷键和阅读视图按钮共用同一个 `toggleWindowVisibility` 状态路径。
+- 切换焦点不隐藏窗口；快捷键/按钮是唯一隐藏触发器。
 
 ### 6.4 阅读控件
 
@@ -345,7 +343,7 @@ SQLite 文件放在 Electron `app.getPath("userData")` 下。原始 PDF/EPUB 不
 
 ### 阶段 1：窗口骨架（基础版已实现）
 
-已实现书库窗口和独立 Reader BrowserWindow、reader 置顶、四角吸附、resize 保持角落、窗口尺寸/角落恢复和快捷隐藏/恢复。后续仍需在多显示器、应用全屏和断开显示器场景中验证。
+已实现单一 BrowserWindow、阅读视图置顶/书库视图普通层级、四角吸附、resize 保持角落、bounds/角落恢复和快捷隐藏/恢复。后续仍需在多显示器、应用全屏和断开显示器场景中验证。
 
 ### 阶段 2：本地书库（基础版已实现）
 

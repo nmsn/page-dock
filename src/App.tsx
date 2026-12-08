@@ -1,10 +1,15 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import LibraryView from "./library/LibraryView";
 
 const ReaderView = lazy(() => import("./reader/ReaderView"));
 
 export default function App() {
-  const view = new URLSearchParams(window.location.search).get("view");
+  const [view, setView] = useState<"library" | "reader">(() =>
+    new URLSearchParams(window.location.search).get("view") === "reader" ? "reader" : "library",
+  );
+
+  useEffect(() => window.pageDock.onViewChange(setView), []);
+
   return view === "reader" ? <ReaderWindow /> : <LibraryView />;
 }
 
