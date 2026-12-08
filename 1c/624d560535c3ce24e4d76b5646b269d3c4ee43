@@ -1,0 +1,35 @@
+src/reader/ReaderView.tsx
+  s_ed7ea40f17bd8a::t_4ce4c8853818cc 535-539,545-548
+  s_ed7ea40f17bd8a::t_5be79efac3fc38 69,78,294-299,307-308,531-534
+  s_ed7ea40f17bd8a::t_f85d1d4339aa0c 70,79-80,95-99,300-306,540-544
+  s_ed7ea40f17bd8a::t_c9685f4a8431bf 1318,1331,1350,1354,1395,1415,1604-1611
+  s_ed7ea40f17bd8a::t_d1f85f323fc6e3 614,815-833
+  s_ed7ea40f17bd8a::t_09947600dc3979 72
+  s_ed7ea40f17bd8a::t_42bc3b33832cd7 615,806-813
+  s_ed7ea40f17bd8a::t_3bda65abcec414 1319,1332,1351,1355,1412,1414,1612-1618
+  s_ed7ea40f17bd8a::t_3a62932d94d0f1 549
+  s_ed7ea40f17bd8a::t_da330ab6302bdc 814
+  s_ed7ea40f17bd8a::t_63576f17925000 1619
+src/style.css
+  s_ed7ea40f17bd8a::t_19b830a9802ea4 333-338,502-505
+docs/ui-linear-dark-v2.html
+  s_ed7ea40f17bd8a::t_073923264ef379 46
+docs/ui-linear-dark-spec.md
+  s_ed7ea40f17bd8a::t_c9e56b76cc1400 51
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "1c624d560535c3ce24e4d76b5646b269d3c4ee43",
+  "prompts": {},
+  "sessions": {
+    "s_ed7ea40f17bd8a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a25351-d6f1-7462-a76a-fe361436cda2",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "nmsn <136696700@qq.com>"
+    }
+  }
+}
