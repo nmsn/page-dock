@@ -1,0 +1,30 @@
+src/style.css
+  s_ed7ea40f17bd8a::t_04dbb79d333497 66,420
+  s_3401180f2ac34c::t_eb8962d488dc73 9
+electron/main.cjs
+  s_3401180f2ac34c::t_eb8962d488dc73 227
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "bab4b813982c672ae5470e7d4269f37912921ddd",
+  "prompts": {},
+  "sessions": {
+    "s_3401180f2ac34c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2549f-f134-7220-830a-117e3efb57b6",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "nmsn <136696700@qq.com>"
+    },
+    "s_ed7ea40f17bd8a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a25351-d6f1-7462-a76a-fe361436cda2",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "nmsn <136696700@qq.com>"
+    }
+  }
+}
