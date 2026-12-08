@@ -579,6 +579,14 @@ export default function ReaderView() {
         </div>
         <div className="reader-tool-group">
           <button
+            className="ui-button reader-back-button"
+            type="button"
+            onClick={() => void window.pageDock.showLibrary()}
+            aria-label="返回书库"
+          >
+            <span className="ui-glyph" aria-hidden="true">←</span><span className="tool-label">书库</span>
+          </button>
+          <button
             className="ui-button"
             type="button"
             disabled={!navigationItems.length}
@@ -587,16 +595,6 @@ export default function ReaderView() {
             onClick={() => togglePopover("toc")}
           >
             <span className="ui-glyph" aria-hidden="true">☷</span><span className="tool-label">目录</span>
-          </button>
-          <button
-            className="ui-button"
-            type="button"
-            disabled={!document}
-            aria-expanded={activePopover === "search"}
-            aria-controls="readerSearchPopover"
-            onClick={() => togglePopover("search")}
-          >
-            <span className="ui-glyph" aria-hidden="true">⌕</span><span className="tool-label">搜索</span>
           </button>
           <button
             className={`ui-button ${activePopover === "more" ? "is-active" : ""}`}
@@ -697,8 +695,13 @@ export default function ReaderView() {
           <button className="popover-row" type="button" onClick={() => fileInputRef.current?.click()}>
             <span>打开 PDF / EPUB</span><small>选择本地文件</small>
           </button>
-          <button className="popover-row" type="button" onClick={() => void window.pageDock.showLibrary()}>
-            <span>返回书库</span><small>切换窗口</small>
+          <button
+            className="popover-row"
+            type="button"
+            disabled={!document}
+            onClick={() => setActivePopover("search")}
+          >
+            <span>搜索当前文档</span><small>⌕</small>
           </button>
           <button className="popover-row" type="button" onClick={() => void window.pageDock.toggleVisibility()}>
             <span>隐藏阅读窗</span><small>全局快捷键</small>

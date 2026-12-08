@@ -173,7 +173,7 @@ export default function LibraryView() {
           <div className="library-brand-chip">PageDock <span>/ 书库</span></div>
           <div className="library-tool-group">
             <button
-              className="ui-button ui-button-primary"
+              className="ui-button"
               type="button"
               onClick={() => void handleChooseFiles()}
               disabled={isWorking}
