@@ -16,6 +16,7 @@ const INVOKE_CHANNELS = new Set([
   "reader:run-ocr",
 ]);
 const EVENT_CHANNELS = new Set(["view:change"]);
+const SEND_CHANNELS = new Set(["window:edge-pointer-enter", "window:edge-pointer-leave"]);
 
 const invoke = (channel, ...args) => {
   if (!INVOKE_CHANNELS.has(channel)) {
@@ -33,10 +34,19 @@ const on = (channel, callback) => {
   return () => ipcRenderer.removeListener(channel, listener);
 };
 
+const send = (channel) => {
+  if (!SEND_CHANNELS.has(channel)) {
+    throw new Error(`IPC channel is not allowed: ${channel}`);
+  }
+  ipcRenderer.send(channel);
+};
+
 contextBridge.exposeInMainWorld("pageDock", {
   getAppInfo: () => invoke("app:get-info"),
   setToggleShortcut: (accelerator) => invoke("settings:set-toggle-shortcut", accelerator),
   toggleVisibility: () => invoke("window:toggle-visibility"),
+  edgePointerEnter: () => send("window:edge-pointer-enter"),
+  edgePointerLeave: () => send("window:edge-pointer-leave"),
   getLibraryState: () => invoke("library:get-state"),
   chooseFiles: () => invoke("library:choose-files"),
   chooseFolders: () => invoke("library:choose-folders"),

@@ -43,7 +43,11 @@ export default function App() {
 
 function ReaderWindow({ isDarkMode }: { isDarkMode: boolean }) {
   return (
-    <main className="reader-shell">
+    <main
+      className="reader-shell"
+      onPointerEnter={() => window.pageDock.edgePointerEnter()}
+      onPointerLeave={() => window.pageDock.edgePointerLeave()}
+    >
       <div className="window-drag-region" aria-hidden="true" />
       <Suspense fallback={<div className="reader-message">正在加载阅读引擎…</div>}>
         <ReaderView isDarkMode={isDarkMode} />

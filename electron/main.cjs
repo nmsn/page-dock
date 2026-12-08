@@ -12,9 +12,10 @@ const OCR_ENGINE_VERSION = "vision-1";
 
 const DEV_SERVER_URL = "http://127.0.0.1:5173";
 const DEFAULT_TOGGLE_SHORTCUT = "Alt+Shift+R";
-const SNAP_DISTANCE = 24;
-const CORNER_INSET = 12;
-const VALID_CORNERS = new Set(["top-left", "top-right", "bottom-left", "bottom-right"]);
+const EDGE_SNAP_DISTANCE = 24;
+const EDGE_REVEAL_SIZE = 16;
+const EDGE_HIDE_DELAY = 400;
+const VALID_EDGES = new Set(["left", "right"]);
 
 let database;
 let mainWindow;
@@ -24,7 +25,11 @@ let toggleShortcutRegistered = false;
 let registeredToggleShortcut = DEFAULT_TOGGLE_SHORTCUT;
 let windowStatePath;
 let settingsFilePath;
-let snappedCorner = null;
+let dockedEdge = null;
+let expandedDockBounds = null;
+let edgeCollapsed = false;
+let edgeHideTimer;
+let ignoredMoveEventsUntil = 0;
 let moveTimer;
 let resizeTimer;
 let persistTimer;
@@ -32,21 +37,32 @@ let pendingPersistWindow;
 
 const toggleWindowVisibility = () => {
   if (!mainWindow || mainWindow.isDestroyed()) return;
+  clearEdgeHideTimer();
   if (mainWindow.isVisible()) {
     mainWindow.hide();
   } else {
+    if (edgeCollapsed) revealEdgeDock(mainWindow);
     mainWindow.show();
     mainWindow.focus();
+    scheduleEdgeCollapseIfPointerOutside(mainWindow);
   }
+};
+
+const syncWindowLevel = (browserWindow = mainWindow) => {
+  if (!browserWindow || browserWindow.isDestroyed()) return;
+  if (activeView === "reader" || dockedEdge) browserWindow.setAlwaysOnTop(true, "floating");
+  else browserWindow.setAlwaysOnTop(false);
 };
 
 const setActiveView = (view) => {
   activeView = view;
   if (!mainWindow || mainWindow.isDestroyed()) return;
-  if (view === "reader") mainWindow.setAlwaysOnTop(true, "floating");
-  else mainWindow.setAlwaysOnTop(false);
+  clearEdgeHideTimer();
+  if (edgeCollapsed) revealEdgeDock(mainWindow);
+  syncWindowLevel(mainWindow);
   mainWindow.setTitle(view === "reader" ? "PageDock Reader" : "PageDock Library");
   mainWindow.webContents.send("view:change", view);
+  scheduleEdgeCollapseIfPointerOutside(mainWindow);
 };
 
 const registerToggleShortcut = (accelerator) => {
@@ -89,27 +105,18 @@ const loadView = (browserWindow, view) => {
   return browserWindow.loadURL(url.href);
 };
 
-const getCornerBounds = (bounds, workArea, corner) => {
-  const positions = {
-    "top-left": {
-      x: workArea.x + CORNER_INSET,
-      y: workArea.y + CORNER_INSET,
-    },
-    "top-right": {
-      x: workArea.x + workArea.width - bounds.width - CORNER_INSET,
-      y: workArea.y + CORNER_INSET,
-    },
-    "bottom-left": {
-      x: workArea.x + CORNER_INSET,
-      y: workArea.y + workArea.height - bounds.height - CORNER_INSET,
-    },
-    "bottom-right": {
-      x: workArea.x + workArea.width - bounds.width - CORNER_INSET,
-      y: workArea.y + workArea.height - bounds.height - CORNER_INSET,
-    },
-  };
-  return { ...bounds, ...positions[corner] };
-};
+const getDockedBounds = (bounds, workArea, edge) => ({
+  ...bounds,
+  x: edge === "left" ? workArea.x : workArea.x + workArea.width - bounds.width,
+  y: Math.min(Math.max(bounds.y, workArea.y), workArea.y + workArea.height - bounds.height),
+});
+
+const getCollapsedBounds = (bounds, workArea, edge) => ({
+  ...bounds,
+  x: edge === "left"
+    ? workArea.x - bounds.width + EDGE_REVEAL_SIZE
+    : workArea.x + workArea.width - EDGE_REVEAL_SIZE,
+});
 
 const clampBoundsToWorkArea = (bounds, workArea) => {
   const width = Math.min(Math.max(bounds.width, 360), workArea.width);
@@ -134,7 +141,7 @@ const readWindowState = () => {
       y: state.y,
       width: state.width,
       height: state.height,
-      corner: VALID_CORNERS.has(state.corner) ? state.corner : null,
+      edge: VALID_EDGES.has(state.edge) ? state.edge : null,
     };
   } catch {
     return null;
@@ -144,9 +151,10 @@ const readWindowState = () => {
 const persistWindowState = (browserWindow) => {
   if (!browserWindow || browserWindow.isDestroyed() || !windowStatePath) return;
   try {
+    const bounds = expandedDockBounds || browserWindow.getBounds();
     fs.writeFileSync(
       windowStatePath,
-      JSON.stringify({ ...browserWindow.getBounds(), corner: snappedCorner }),
+      JSON.stringify({ ...bounds, edge: dockedEdge }),
       "utf8",
     );
   } catch (error) {
@@ -160,35 +168,83 @@ const schedulePersist = (browserWindow) => {
   persistTimer = setTimeout(() => persistWindowState(pendingPersistWindow), 250);
 };
 
-const findNearbyCorner = (bounds, workArea) => {
-  let nearest = null;
-  let nearestDistance = Infinity;
-  for (const corner of VALID_CORNERS) {
-    const target = getCornerBounds(bounds, workArea, corner);
-    const dx = Math.abs(bounds.x - target.x);
-    const dy = Math.abs(bounds.y - target.y);
-    const distance = dx + dy;
-    if (dx <= SNAP_DISTANCE && dy <= SNAP_DISTANCE && distance < nearestDistance) {
-      nearest = { corner, target };
-      nearestDistance = distance;
-    }
+const findNearbyEdge = (bounds, workArea) => {
+  const distances = {
+    left: Math.abs(bounds.x - workArea.x),
+    right: Math.abs(bounds.x + bounds.width - workArea.x - workArea.width),
+  };
+  const nearest = Object.entries(distances).sort((a, b) => a[1] - b[1])[0];
+  return nearest[1] <= EDGE_SNAP_DISTANCE ? nearest[0] : null;
+};
+
+const clearEdgeHideTimer = () => {
+  if (edgeHideTimer) clearTimeout(edgeHideTimer);
+  edgeHideTimer = undefined;
+};
+
+const setWindowBounds = (browserWindow, bounds) => {
+  ignoredMoveEventsUntil = Date.now() + 250;
+  browserWindow.setBounds(bounds, process.platform === "darwin");
+};
+
+const collapseEdgeDock = (browserWindow) => {
+  if (!dockedEdge || edgeCollapsed || !expandedDockBounds || !browserWindow || browserWindow.isDestroyed()) return;
+  const workArea = screen.getDisplayMatching(expandedDockBounds).workArea;
+  edgeCollapsed = true;
+  setWindowBounds(browserWindow, getCollapsedBounds(expandedDockBounds, workArea, dockedEdge));
+  persistWindowState(browserWindow);
+};
+
+const revealEdgeDock = (browserWindow) => {
+  clearEdgeHideTimer();
+  if (!dockedEdge || !edgeCollapsed || !expandedDockBounds || !browserWindow || browserWindow.isDestroyed()) return;
+  edgeCollapsed = false;
+  setWindowBounds(browserWindow, expandedDockBounds);
+};
+
+const scheduleEdgeCollapse = (browserWindow) => {
+  clearEdgeHideTimer();
+  if (!dockedEdge || edgeCollapsed) return;
+  edgeHideTimer = setTimeout(() => collapseEdgeDock(browserWindow), EDGE_HIDE_DELAY);
+};
+
+const scheduleEdgeCollapseIfPointerOutside = (browserWindow) => {
+  if (!dockedEdge || !expandedDockBounds) return;
+  const point = screen.getCursorScreenPoint();
+  const { x, y, width, height } = expandedDockBounds;
+  if (point.x < x || point.x > x + width || point.y < y || point.y > y + height) {
+    scheduleEdgeCollapse(browserWindow);
   }
-  return nearest;
+};
+
+const handleEdgePointerEnter = (event) => {
+  if (!mainWindow || event.sender !== mainWindow.webContents) return;
+  revealEdgeDock(mainWindow);
+};
+
+const handleEdgePointerLeave = (event) => {
+  if (!mainWindow || event.sender !== mainWindow.webContents) return;
+  scheduleEdgeCollapse(mainWindow);
 };
 
 const scheduleMoveHandling = (browserWindow) => {
+  if (Date.now() < ignoredMoveEventsUntil || edgeCollapsed) return;
   if (moveTimer) clearTimeout(moveTimer);
   moveTimer = setTimeout(() => {
     if (!browserWindow || browserWindow.isDestroyed()) return;
     const bounds = browserWindow.getBounds();
     const workArea = screen.getDisplayMatching(bounds).workArea;
-    const snap = findNearbyCorner(bounds, workArea);
-    snappedCorner = snap?.corner || null;
-    if (snap && (bounds.x !== snap.target.x || bounds.y !== snap.target.y)) {
-      browserWindow.setBounds(snap.target);
+    const edge = findNearbyEdge(bounds, workArea);
+    dockedEdge = edge;
+    expandedDockBounds = edge ? getDockedBounds(bounds, workArea, edge) : null;
+    if (edge && (bounds.x !== expandedDockBounds.x || bounds.y !== expandedDockBounds.y)) {
+      setWindowBounds(browserWindow, expandedDockBounds);
     }
+    if (edge) scheduleEdgeCollapseIfPointerOutside(browserWindow);
+    else clearEdgeHideTimer();
+    syncWindowLevel(browserWindow);
     schedulePersist(browserWindow);
-  }, 140);
+  }, 180);
 };
 
 const scheduleResizeHandling = (browserWindow) => {
@@ -196,10 +252,12 @@ const scheduleResizeHandling = (browserWindow) => {
   resizeTimer = setTimeout(() => {
     if (!browserWindow || browserWindow.isDestroyed()) return;
     const bounds = browserWindow.getBounds();
-    if (snappedCorner) {
+    if (dockedEdge && !edgeCollapsed) {
       const workArea = screen.getDisplayMatching(bounds).workArea;
-      const target = getCornerBounds(bounds, workArea, snappedCorner);
-      if (bounds.x !== target.x || bounds.y !== target.y) browserWindow.setBounds(target);
+      expandedDockBounds = getDockedBounds(bounds, workArea, dockedEdge);
+      if (bounds.x !== expandedDockBounds.x || bounds.y !== expandedDockBounds.y) {
+        setWindowBounds(browserWindow, expandedDockBounds);
+      }
     }
     schedulePersist(browserWindow);
   }, 120);
@@ -212,10 +270,12 @@ const createMainWindow = (initialView = "library") => {
   const saved = readWindowState();
   const display = saved ? screen.getDisplayMatching(saved) : screen.getPrimaryDisplay();
   const bounds = saved ? clampBoundsToWorkArea(saved, display.workArea) : null;
-  snappedCorner = saved?.corner || null;
+  dockedEdge = bounds && saved?.edge ? saved.edge : null;
   const initialBounds = bounds
-    ? (snappedCorner ? getCornerBounds(bounds, display.workArea, snappedCorner) : bounds)
+    ? (dockedEdge ? getDockedBounds(bounds, display.workArea, dockedEdge) : bounds)
     : {};
+  expandedDockBounds = dockedEdge && bounds ? initialBounds : null;
+  edgeCollapsed = false;
   mainWindow = new BrowserWindow({
     title: initialView === "reader" ? "PageDock Reader" : "PageDock Library",
     ...initialBounds,
@@ -225,7 +285,7 @@ const createMainWindow = (initialView = "library") => {
     resizable: true,
     show: false,
     backgroundColor: "#0c0d10",
-    alwaysOnTop: initialView === "reader",
+    alwaysOnTop: initialView === "reader" || Boolean(dockedEdge),
     titleBarStyle: "hiddenInset",
     autoHideMenuBar: true,
     webPreferences: {
@@ -235,13 +295,21 @@ const createMainWindow = (initialView = "library") => {
       sandbox: true,
     },
   });
-  if (initialView === "reader") mainWindow.setAlwaysOnTop(true, "floating");
+  syncWindowLevel(mainWindow);
   mainWindow.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   mainWindow.on("move", () => scheduleMoveHandling(mainWindow));
+  mainWindow.on("will-move", () => {
+    clearEdgeHideTimer();
+    if (dockedEdge && !edgeCollapsed) {
+      dockedEdge = null;
+      expandedDockBounds = null;
+    }
+  });
   mainWindow.on("resize", () => scheduleResizeHandling(mainWindow));
   mainWindow.on("close", () => persistWindowState(mainWindow));
   mainWindow.once("ready-to-show", () => {
     mainWindow?.show();
+    if (dockedEdge) scheduleEdgeCollapseIfPointerOutside(mainWindow);
   });
   mainWindow.on("closed", () => {
     mainWindow = undefined;
@@ -421,6 +489,9 @@ ipcMain.handle("window:toggle-visibility", (event) => {
   toggleWindowVisibility();
 });
 
+ipcMain.on("window:edge-pointer-enter", handleEdgePointerEnter);
+ipcMain.on("window:edge-pointer-leave", handleEdgePointerLeave);
+
 ipcMain.handle("library:get-state", (event) => {
   assertLibrarySender(event);
   return { books: database.listBooks(), roots: database.listRoots() };
@@ -548,7 +619,11 @@ app.whenReady().then(() => {
 
   app.on("activate", () => {
     if (!mainWindow || mainWindow.isDestroyed()) createMainWindow();
-    else mainWindow.show();
+    else {
+      if (edgeCollapsed) revealEdgeDock(mainWindow);
+      mainWindow.show();
+      scheduleEdgeCollapseIfPointerOutside(mainWindow);
+    }
   });
 });
 

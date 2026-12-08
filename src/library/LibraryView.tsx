@@ -133,7 +133,11 @@ export default function LibraryView({
   };
 
   return (
-    <main className="library-shell">
+    <main
+      className="library-shell"
+      onPointerEnter={() => window.pageDock.edgePointerEnter()}
+      onPointerLeave={() => window.pageDock.edgePointerLeave()}
+    >
       <div className="window-drag-region" aria-hidden="true" />
       <section className="library-surface" aria-label="书籍列表">
         <div className={`library-book-rows thin-scrollbar ${isLoading || library.books.length === 0 ? "is-empty" : ""}`}>

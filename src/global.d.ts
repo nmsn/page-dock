@@ -68,6 +68,8 @@ interface Window {
     getAppInfo: () => Promise<PageDockAppInfo>;
     setToggleShortcut: (accelerator: string) => Promise<PageDockShortcutResult>;
     toggleVisibility: () => Promise<void>;
+    edgePointerEnter: () => void;
+    edgePointerLeave: () => void;
     getLibraryState: () => Promise<PageDockLibraryState>;
     chooseFiles: () => Promise<PageDockLibraryResult>;
     chooseFolders: () => Promise<PageDockLibraryResult>;
