@@ -66,12 +66,18 @@ const flattenPdfOutline = (
 type EpubSection = ReturnType<Book["spine"]["get"]>;
 type EpubSearchMatch = { cfi: string; excerpt: string };
 type EpubLineSpacing = "book" | "1.2" | "1.4" | "1.6" | "1.8" | "2";
+type EpubTextColor = "#E7E7E7" | "#DFDFDF" | "#D8D8DC" | "#D0D1D6";
+type EpubFontChoice = "book" | "system";
 type EpubRenderedContents = {
+  document: Document;
   addClass: (name: string) => void;
   removeClass: (name: string) => void;
 };
 
 const EPUB_LINE_SPACINGS: Exclude<EpubLineSpacing, "book">[] = ["1.2", "1.4", "1.6", "1.8", "2"];
+const EPUB_TEXT_COLORS: EpubTextColor[] = ["#E7E7E7", "#DFDFDF", "#D8D8DC", "#D0D1D6"];
+const EPUB_SYSTEM_FONT_FAMILY = '-apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif';
+const EPUB_SYSTEM_FONT_CSS = `body.page-dock-system-font, body.page-dock-system-font * { font-family: ${EPUB_SYSTEM_FONT_FAMILY} !important; }`;
 const EPUB_LINE_SPACING_CSS = EPUB_LINE_SPACINGS.map((spacing) => {
   const className = `page-dock-line-spacing-${spacing.replace(".", "-")}`;
   return `body.${className}, body.${className} * { line-height: ${spacing} !important; }`;
@@ -84,6 +90,11 @@ const applyEpubLineSpacing = (contents: EpubRenderedContents, spacing: EpubLineS
   if (spacing !== "book") {
     contents.addClass(`page-dock-line-spacing-${spacing.replace(".", "-")}`);
   }
+};
+
+const applyEpubFontChoice = (contents: EpubRenderedContents, choice: EpubFontChoice) => {
+  if (choice === "system") contents.addClass("page-dock-system-font");
+  else contents.removeClass("page-dock-system-font");
 };
 
 // Parts of epubjs's view manager that its published types leave out: the queue it loads
@@ -276,6 +287,21 @@ export default function ReaderView({ isDarkMode }: { isDarkMode: boolean }) {
     try {
       const value = localStorage.getItem("page-dock:epub-line-spacing");
       return value && (EPUB_LINE_SPACINGS as string[]).includes(value) ? value as EpubLineSpacing : "book";
+    } catch {
+      return "book";
+    }
+  });
+  const [epubTextColor, setEpubTextColor] = useState<EpubTextColor>(() => {
+    try {
+      const value = localStorage.getItem("page-dock:epub-text-color");
+      return EPUB_TEXT_COLORS.includes(value as EpubTextColor) ? value as EpubTextColor : "#E7E7E7";
+    } catch {
+      return "#E7E7E7";
+    }
+  });
+  const [epubFontChoice, setEpubFontChoice] = useState<EpubFontChoice>(() => {
+    try {
+      return localStorage.getItem("page-dock:epub-font-choice") === "system" ? "system" : "book";
     } catch {
       return "book";
     }
@@ -502,6 +528,25 @@ export default function ReaderView({ isDarkMode }: { isDarkMode: boolean }) {
     }
   };
 
+  const handleEpubTextColorChange = (value: EpubTextColor) => {
+    setEpubTextColor(value);
+    try {
+      localStorage.setItem("page-dock:epub-text-color", value);
+    } catch {
+      // Keep the setting for this session when local storage is unavailable.
+    }
+  };
+
+
+  const handleEpubFontChoiceChange = (value: EpubFontChoice) => {
+    setEpubFontChoice(value);
+    try {
+      localStorage.setItem("page-dock:epub-font-choice", value);
+    } catch {
+      // Keep the setting for this session when local storage is unavailable.
+    }
+  };
+
   const adjustZoom = (delta: number) => {
     setZoom((current) => Math.min(2.5, Math.max(0.5, Math.round((current + delta) * 10) / 10)));
   };
@@ -566,6 +611,8 @@ export default function ReaderView({ isDarkMode }: { isDarkMode: boolean }) {
             zoom={zoom}
             darkMode={isDarkMode}
             lineSpacing={epubLineSpacing}
+            textColor={epubTextColor}
+            fontChoice={epubFontChoice}
             onPosition={queuePositionSave}
             onNavigationItems={handleNavigationItems}
             navigationRequest={navigationRequest}
@@ -756,6 +803,34 @@ export default function ReaderView({ isDarkMode }: { isDarkMode: boolean }) {
                 <option value="1.8">宽松 · 1.8</option>
                 <option value="2">宽松 · 2.0</option>
               </select>
+              <label className="reader-ocr-language" htmlFor="epubFontChoice">EPUB 字体</label>
+              <select
+                id="epubFontChoice"
+                value={epubFontChoice}
+                onChange={(event) => handleEpubFontChoiceChange(event.target.value as EpubFontChoice)}
+              >
+                <option value="book">原书字体</option>
+                <option value="system">系统字体</option>
+              </select>
+              {isDarkMode && (
+                <fieldset className="reader-text-color-setting">
+                  <legend>字体颜色</legend>
+                  <div className="reader-color-swatches" role="group" aria-label="EPUB 字体颜色">
+                    {EPUB_TEXT_COLORS.map((color) => (
+                      <button
+                        className={`reader-color-swatch ${epubTextColor === color ? "is-selected" : ""}`}
+                        key={color}
+                        type="button"
+                        style={{ backgroundColor: color }}
+                        aria-label={`字体颜色 ${color}`}
+                        aria-pressed={epubTextColor === color}
+                        title={color}
+                        onClick={() => handleEpubTextColorChange(color)}
+                      />
+                    ))}
+                  </div>
+                </fieldset>
+              )}
             </>
           )}
         </section>
@@ -1240,6 +1315,8 @@ function EpubDocumentView({
   zoom,
   darkMode,
   lineSpacing,
+  textColor,
+  fontChoice,
   onPosition,
   onNavigationItems,
   navigationRequest,
@@ -1251,6 +1328,8 @@ function EpubDocumentView({
   zoom: number;
   darkMode: boolean;
   lineSpacing: EpubLineSpacing;
+  textColor: EpubTextColor;
+  fontChoice: EpubFontChoice;
   onPosition: (locator: PageDockReaderLocator) => void;
   onNavigationItems: (items: ReaderNavigationItem[]) => void;
   navigationRequest: ReaderNavigationItem | null;
@@ -1268,8 +1347,12 @@ function EpubDocumentView({
   const latestLocationRef = useRef<{ cfi: string; href?: string } | null>(null);
   const darkModeRef = useRef(darkMode);
   const lineSpacingRef = useRef(lineSpacing);
+  const textColorRef = useRef(textColor);
+  const fontChoiceRef = useRef(fontChoice);
   darkModeRef.current = darkMode;
   lineSpacingRef.current = lineSpacing;
+  textColorRef.current = textColor;
+  fontChoiceRef.current = fontChoice;
   onPositionRef.current = onPosition;
   onNavigationItemsRef.current = onNavigationItems;
   onSearchResultsRef.current = onSearchResults;
@@ -1309,7 +1392,7 @@ function EpubDocumentView({
         spread: "none",
       });
       renditionRef.current = rendition;
-      const epubDarkTheme = `body.page-dock-dark, body.page-dock-dark * { color: #e7e7e7 !important; background-color: transparent !important; border-color: #45474b !important; }
+      const epubDarkTheme = `body.page-dock-dark, body.page-dock-dark * { color: var(--page-dock-epub-text-color, #E7E7E7) !important; background-color: transparent !important; border-color: #45474b !important; }
          body.page-dock-dark { background: #18191b !important; }
          body.page-dock-dark a, body.page-dock-dark a * { color: #8ab4f8 !important; }
          body.page-dock-dark img, body.page-dock-dark svg, body.page-dock-dark video, body.page-dock-dark canvas { background-color: transparent !important; }`;
@@ -1326,7 +1409,10 @@ function EpubDocumentView({
         if (!contents) return;
         contents.addStylesheetCss(epubScrollbarCss, "page-dock-scrollbars");
         contents.addStylesheetCss(EPUB_LINE_SPACING_CSS, "page-dock-line-spacing");
+        contents.addStylesheetCss(EPUB_SYSTEM_FONT_CSS, "page-dock-system-font");
         applyEpubLineSpacing(contents, lineSpacingRef.current);
+        applyEpubFontChoice(contents, fontChoiceRef.current);
+        contents.document.body.style.setProperty("--page-dock-epub-text-color", textColorRef.current);
         if (darkModeRef.current) {
           contents.addStylesheetCss(epubDarkTheme, "page-dock-dark");
           contents.addClass("page-dock-dark");
@@ -1514,6 +1600,22 @@ function EpubDocumentView({
     const contents = rendition.getContents() as unknown as EpubRenderedContents[];
     contents.forEach((content) => applyEpubLineSpacing(content, lineSpacing));
   }, [lineSpacing]);
+
+  useEffect(() => {
+    const rendition = renditionRef.current;
+    if (!rendition) return;
+    const contents = rendition.getContents() as unknown as EpubRenderedContents[];
+    contents.forEach((content) => {
+      content.document.body.style.setProperty("--page-dock-epub-text-color", textColor);
+    });
+  }, [textColor]);
+
+  useEffect(() => {
+    const rendition = renditionRef.current;
+    if (!rendition) return;
+    const contents = rendition.getContents() as unknown as EpubRenderedContents[];
+    contents.forEach((content) => applyEpubFontChoice(content, fontChoice));
+  }, [fontChoice]);
 
   useEffect(() => {
     const rendition = renditionRef.current;

@@ -330,6 +330,12 @@ button.popover-row:hover { background: #24252c; color: var(--text-strong); }
 .reader-ocr-actions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 7px; }
 .reader-ocr-actions .ui-button { min-height: 26px; height: 26px; padding: 0 8px; }
 .reader-ocr-progress { margin: 6px 7px 2px; color: var(--muted); font-size: 8px; }
+.reader-text-color-setting { margin: 8px 4px 3px; padding: 6px 7px 8px; border: 1px solid var(--border-soft); border-radius: 8px; }
+.reader-text-color-setting legend { padding: 0 4px; color: #aeb0ba; font-size: 8px; }
+.reader-color-swatches { display: flex; align-items: center; gap: 11px; padding: 3px 4px; }
+.reader-color-swatch { width: 21px; height: 21px; flex: 0 0 auto; padding: 0; border: 1px solid #40414a; border-radius: 50%; cursor: pointer; transition: transform .12s ease, box-shadow .12s ease; }
+.reader-color-swatch:hover { transform: scale(1.1); }
+.reader-color-swatch.is-selected { box-shadow: 0 0 0 2px #8172ff, inset 0 0 0 1px #0d0e11; }
 
 .reader-bottom-panel { width: min(100%, 420px); min-height: 34px; gap: 9px; }
 .reader-location { min-width: 54px; color: #d7d7de; font-size: 8px; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -493,6 +499,10 @@ button.popover-row:hover { background: #24252c; color: var(--text-strong); }
 :root[data-theme="light"] .reader-progress-percent,
 :root[data-theme="light"] .reader-search-status,
 :root[data-theme="light"] .reader-ocr-progress { color: #696b63; }
+:root[data-theme="light"] .reader-text-color-setting { border-color: #e7e5de; }
+:root[data-theme="light"] .reader-text-color-setting legend { color: #77796f; }
+:root[data-theme="light"] .reader-color-swatch { border-color: #c8c6bf; }
+:root[data-theme="light"] .reader-color-swatch.is-selected { box-shadow: 0 0 0 2px #7969ee, inset 0 0 0 1px #fbfaf7; }
 :root[data-theme="light"] .reader-progress-track { background: #d7d5cd; }
 :root[data-theme="light"] .pdf-scroll-root { background: #eeede7; }
 :root[data-theme="light"] .pdf-page-content { box-shadow: 0 1px 6px #25251f20; }
