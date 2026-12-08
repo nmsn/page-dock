@@ -67,6 +67,7 @@ type EpubSection = ReturnType<Book["spine"]["get"]>;
 type EpubSearchMatch = { cfi: string; excerpt: string };
 type EpubLineSpacing = "book" | "1.2" | "1.4" | "1.6" | "1.8" | "2";
 type EpubTextColor = "#E7E7E7" | "#DFDFDF" | "#D8D8DC" | "#D0D1D6";
+type EpubBackgroundColor = "#0c0d10" | "#111216" | "#18191b" | "#202124";
 type EpubFontChoice = "book" | "system";
 type EpubRenderedContents = {
   document: Document;
@@ -76,6 +77,12 @@ type EpubRenderedContents = {
 
 const EPUB_LINE_SPACINGS: Exclude<EpubLineSpacing, "book">[] = ["1.2", "1.4", "1.6", "1.8", "2"];
 const EPUB_TEXT_COLORS: EpubTextColor[] = ["#E7E7E7", "#DFDFDF", "#D8D8DC", "#D0D1D6"];
+const EPUB_BACKGROUND_COLORS: { color: EpubBackgroundColor; label: string }[] = [
+  { color: "#0c0d10", label: "应用底色" },
+  { color: "#111216", label: "EPUB 留白" },
+  { color: "#18191b", label: "页面底色" },
+  { color: "#202124", label: "PDF 阅读区" },
+];
 const EPUB_SYSTEM_FONT_FAMILY = '-apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif';
 const EPUB_SYSTEM_FONT_CSS = `body.page-dock-system-font, body.page-dock-system-font * { font-family: ${EPUB_SYSTEM_FONT_FAMILY} !important; }`;
 const EPUB_ZOOM_STORAGE_KEY = "page-dock:epub-zoom";
@@ -309,6 +316,16 @@ export default function ReaderView({ isDarkMode }: { isDarkMode: boolean }) {
       return EPUB_TEXT_COLORS.includes(value as EpubTextColor) ? value as EpubTextColor : "#E7E7E7";
     } catch {
       return "#E7E7E7";
+    }
+  });
+  const [epubBackgroundColor, setEpubBackgroundColor] = useState<EpubBackgroundColor>(() => {
+    try {
+      const value = localStorage.getItem("page-dock:epub-background-color");
+      return EPUB_BACKGROUND_COLORS.some((option) => option.color === value)
+        ? value as EpubBackgroundColor
+        : "#18191b";
+    } catch {
+      return "#18191b";
     }
   });
   const [epubFontChoice, setEpubFontChoice] = useState<EpubFontChoice>(() => {
@@ -551,6 +568,15 @@ export default function ReaderView({ isDarkMode }: { isDarkMode: boolean }) {
     }
   };
 
+  const handleEpubBackgroundColorChange = (value: EpubBackgroundColor) => {
+    setEpubBackgroundColor(value);
+    try {
+      localStorage.setItem("page-dock:epub-background-color", value);
+    } catch {
+      // Keep the setting for this session when local storage is unavailable.
+    }
+  };
+
 
   const handleEpubFontChoiceChange = (value: EpubFontChoice) => {
     setEpubFontChoice(value);
@@ -636,6 +662,7 @@ export default function ReaderView({ isDarkMode }: { isDarkMode: boolean }) {
             darkMode={isDarkMode}
             lineSpacing={epubLineSpacing}
             textColor={epubTextColor}
+            backgroundColor={epubBackgroundColor}
             fontChoice={epubFontChoice}
             onPosition={queuePositionSave}
             onNavigationItems={handleNavigationItems}
@@ -828,23 +855,46 @@ export default function ReaderView({ isDarkMode }: { isDarkMode: boolean }) {
                 <option value="system">系统字体</option>
               </select>
               {isDarkMode && (
-                <fieldset className="reader-text-color-setting">
-                  <legend>字体颜色</legend>
-                  <div className="reader-color-swatches" role="group" aria-label="EPUB 字体颜色">
-                    {EPUB_TEXT_COLORS.map((color) => (
-                      <button
-                        className={`reader-color-swatch ${epubTextColor === color ? "is-selected" : ""}`}
-                        key={color}
-                        type="button"
-                        style={{ backgroundColor: color }}
-                        aria-label={`字体颜色 ${color}`}
-                        aria-pressed={epubTextColor === color}
-                        title={color}
-                        onClick={() => handleEpubTextColorChange(color)}
-                      />
-                    ))}
-                  </div>
-                </fieldset>
+                <>
+                  <fieldset className="reader-text-color-setting">
+                    <legend>字体颜色</legend>
+                    <div className="reader-color-swatches" role="group" aria-label="EPUB 字体颜色">
+                      {EPUB_TEXT_COLORS.map((color) => (
+                        <button
+                          className={`reader-color-swatch ${epubTextColor === color ? "is-selected" : ""}`}
+                          key={color}
+                          type="button"
+                          style={{ backgroundColor: color }}
+                          aria-label={`字体颜色 ${color}`}
+                          aria-pressed={epubTextColor === color}
+                          title={color}
+                          onClick={() => handleEpubTextColorChange(color)}
+                        />
+                      ))}
+                    </div>
+                  </fieldset>
+                  <fieldset className="reader-text-color-setting">
+                    <legend>背景颜色</legend>
+                    <div className="reader-background-color-options" role="group" aria-label="EPUB 背景颜色">
+                      {EPUB_BACKGROUND_COLORS.map(({ color, label }) => (
+                        <button
+                          className={`reader-background-color-option ${epubBackgroundColor === color ? "is-selected" : ""}`}
+                          key={color}
+                          type="button"
+                          aria-pressed={epubBackgroundColor === color}
+                          title={`${label} · ${color}`}
+                          onClick={() => handleEpubBackgroundColorChange(color)}
+                        >
+                          <span className="reader-background-color-swatch" style={{ backgroundColor: color }} />
+                          <span className="reader-background-color-label">
+                            <span>{label}</span>
+                            <small>{color}</small>
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  </fieldset>
+                </>
               )}
             </>
           )}
@@ -1331,6 +1381,7 @@ function EpubDocumentView({
   darkMode,
   lineSpacing,
   textColor,
+  backgroundColor,
   fontChoice,
   onPosition,
   onNavigationItems,
@@ -1344,6 +1395,7 @@ function EpubDocumentView({
   darkMode: boolean;
   lineSpacing: EpubLineSpacing;
   textColor: EpubTextColor;
+  backgroundColor: EpubBackgroundColor;
   fontChoice: EpubFontChoice;
   onPosition: (locator: PageDockReaderLocator) => void;
   onNavigationItems: (items: ReaderNavigationItem[]) => void;
@@ -1363,10 +1415,12 @@ function EpubDocumentView({
   const darkModeRef = useRef(darkMode);
   const lineSpacingRef = useRef(lineSpacing);
   const textColorRef = useRef(textColor);
+  const backgroundColorRef = useRef(backgroundColor);
   const fontChoiceRef = useRef(fontChoice);
   darkModeRef.current = darkMode;
   lineSpacingRef.current = lineSpacing;
   textColorRef.current = textColor;
+  backgroundColorRef.current = backgroundColor;
   fontChoiceRef.current = fontChoice;
   onPositionRef.current = onPosition;
   onNavigationItemsRef.current = onNavigationItems;
@@ -1408,7 +1462,7 @@ function EpubDocumentView({
       });
       renditionRef.current = rendition;
       const epubDarkTheme = `body.page-dock-dark, body.page-dock-dark * { color: var(--page-dock-epub-text-color, #E7E7E7) !important; background-color: transparent !important; border-color: #45474b !important; }
-         body.page-dock-dark { background: #18191b !important; }
+         body.page-dock-dark { background: var(--page-dock-epub-background-color, #18191b) !important; }
          body.page-dock-dark a, body.page-dock-dark a * { color: #8ab4f8 !important; }
          body.page-dock-dark img, body.page-dock-dark svg, body.page-dock-dark video, body.page-dock-dark canvas { background-color: transparent !important; }`;
       const epubScrollbarCss = `* { scrollbar-color: auto !important; scrollbar-width: auto !important; }
@@ -1428,6 +1482,7 @@ function EpubDocumentView({
         applyEpubLineSpacing(contents, lineSpacingRef.current);
         applyEpubFontChoice(contents, fontChoiceRef.current);
         contents.document.body.style.setProperty("--page-dock-epub-text-color", textColorRef.current);
+        contents.document.body.style.setProperty("--page-dock-epub-background-color", backgroundColorRef.current);
         if (darkModeRef.current) {
           contents.addStylesheetCss(epubDarkTheme, "page-dock-dark");
           contents.addClass("page-dock-dark");
@@ -1629,6 +1684,15 @@ function EpubDocumentView({
     const rendition = renditionRef.current;
     if (!rendition) return;
     const contents = rendition.getContents() as unknown as EpubRenderedContents[];
+    contents.forEach((content) => {
+      content.document.body.style.setProperty("--page-dock-epub-background-color", backgroundColor);
+    });
+  }, [backgroundColor]);
+
+  useEffect(() => {
+    const rendition = renditionRef.current;
+    if (!rendition) return;
+    const contents = rendition.getContents() as unknown as EpubRenderedContents[];
     contents.forEach((content) => applyEpubFontChoice(content, fontChoice));
   }, [fontChoice]);
 
@@ -1718,7 +1782,10 @@ function EpubDocumentView({
         disabled={locationsState !== "ready"}
         onChange={handleProgressChange}
       />
-      <div className="epub-viewport thin-scrollbar">
+      <div
+        className="epub-viewport thin-scrollbar"
+        style={{ backgroundColor: darkMode ? backgroundColor : undefined }}
+      >
         {error && <div className="reader-message error-message">{error}</div>}
         <div className="epub-host" ref={hostRef} />
       </div>
