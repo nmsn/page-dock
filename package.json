@@ -12,9 +12,10 @@
     "dev": "concurrently -k -s first \"vite --host 127.0.0.1\" \"wait-on http://127.0.0.1:5173 && electron .\"",
     "predev": "npm run build:ocr",
     "build:ocr": "mkdir -p native/vision-ocr/build && swiftc -O -framework Vision -framework AppKit -framework ImageIO -o native/vision-ocr/build/page-dock-ocr native/vision-ocr/main.swift",
+    "build:icon": "python3 scripts/build-icon.py && node scripts/install-dev-icon.mjs",
     "build": "npm run build:ocr && tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
-    "postinstall": "electron-rebuild -f -w better-sqlite3"
+    "postinstall": "electron-rebuild -f -w better-sqlite3 && node scripts/install-dev-icon.mjs"
   },
   "dependencies": {
     "better-sqlite3": "^13.2.0",
