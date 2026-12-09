@@ -1,0 +1,27 @@
+scripts/install-dev-icon.mjs
+  s_3401180f2ac34c::t_ee3e2ca9def148 36
+  s_3401180f2ac34c::t_0ad853d066fdef 1,3-5,8-35,37-42
+  s_3401180f2ac34c::t_3133b9377d0ea8 2,6-7
+scripts/build-icon.py
+  s_3401180f2ac34c::t_88244d8b89c4c6 1,3-6,13,15-16,19-23,38-157,166-169
+  s_3401180f2ac34c::t_045511b15cf2cf 9-12
+  s_3401180f2ac34c::t_aee71c00dede57 2,7-8,14,17-18,24-37,158-165
+package.json
+  s_3401180f2ac34c::t_3133b9377d0ea8 15,18
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "c19d3d9bd4f86c9f25e6a42de681aaf467bb9049",
+  "prompts": {},
+  "sessions": {
+    "s_3401180f2ac34c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2549f-f134-7220-830a-117e3efb57b6",
+        "model": "zcode/GLM-5.4"
+      },
+      "human_author": "nmsn <136696700@qq.com>"
+    }
+  }
+}
