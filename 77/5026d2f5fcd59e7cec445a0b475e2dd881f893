@@ -1,0 +1,23 @@
+electron/main.cjs
+  s_3401180f2ac34c::t_541b2285f1b7f6 530,540,563
+src/library/LibraryView.tsx
+  s_3401180f2ac34c::t_541b2285f1b7f6 4-7,27-28,43,49,54-61,73,77,79,81,107,111-112,125-126,129,134,138,141,155,158-162,310-312
+src/global.d.ts
+  s_3401180f2ac34c::t_541b2285f1b7f6 29
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "775026d2f5fcd59e7cec445a0b475e2dd881f893",
+  "prompts": {},
+  "sessions": {
+    "s_3401180f2ac34c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2549f-f134-7220-830a-117e3efb57b6",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "nmsn <136696700@qq.com>"
+    }
+  }
+}
