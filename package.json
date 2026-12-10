@@ -14,11 +14,15 @@
     "build:ocr": "mkdir -p native/vision-ocr/build && swiftc -O -framework Vision -framework AppKit -framework ImageIO -o native/vision-ocr/build/page-dock-ocr native/vision-ocr/main.swift",
     "build:icon": "python3 scripts/build-icon.py && node scripts/install-dev-icon.mjs",
     "build": "npm run build:ocr && tsc --noEmit && vite build",
+    "dist": "npm run build && electron-builder --mac --publish never",
+    "dist:test": "npm run build && electron-builder --config electron-builder.test.yml --mac --arm64 --publish never",
+    "release": "npm run build && electron-builder --mac --publish always",
     "typecheck": "tsc --noEmit",
     "postinstall": "electron-rebuild -f -w better-sqlite3 && node scripts/install-dev-icon.mjs"
   },
   "dependencies": {
     "better-sqlite3": "^13.2.0",
+    "electron-updater": "^6.8.12",
     "epubjs": "^0.3.93",
     "pdfjs-dist": "^6.5.438",
     "react": "^19.3.1",
@@ -31,6 +35,7 @@
     "@vitejs/plugin-react": "^6.3.1",
     "concurrently": "^10.1.0",
     "electron": "^45.6.1",
+    "electron-builder": "^26.18.0",
     "typescript": "^7.0.2",
     "vite": "^8.4.1",
     "wait-on": "^9.5.1"

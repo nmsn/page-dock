@@ -1,0 +1,17 @@
+extends: ./electron-builder.yml
+appId: com.nmsn.pagedock.test
+productName: PageDock Test
+
+directories:
+  output: release/test
+
+extraMetadata:
+  name: page-dock-test
+
+mac:
+  target: dmg
+
+dmg:
+  artifactName: PageDock-Test-${version}-${arch}.dmg
+
+publish: null

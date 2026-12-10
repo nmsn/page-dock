@@ -14,8 +14,11 @@ const INVOKE_CHANNELS = new Set([
   "reader:get-current-book",
   "reader:save-position",
   "reader:run-ocr",
+  "update:get-state",
+  "update:check",
+  "update:install",
 ]);
-const EVENT_CHANNELS = new Set(["view:change"]);
+const EVENT_CHANNELS = new Set(["view:change", "update:state"]);
 const SEND_CHANNELS = new Set(["window:edge-pointer-enter", "window:edge-pointer-leave"]);
 
 const invoke = (channel, ...args) => {
@@ -58,4 +61,8 @@ contextBridge.exposeInMainWorld("pageDock", {
   savePosition: (bookId, locator) => invoke("reader:save-position", bookId, locator),
   runOcr: (request) => invoke("reader:run-ocr", request),
   onViewChange: (callback) => on("view:change", callback),
+  getUpdateState: () => invoke("update:get-state"),
+  checkForUpdates: () => invoke("update:check"),
+  installUpdate: () => invoke("update:install"),
+  onUpdateState: (callback) => on("update:state", callback),
 });

@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import LibraryView from "./library/LibraryView";
+import UpdateBanner from "./update/UpdateBanner";
 
 const ReaderView = lazy(() => import("./reader/ReaderView"));
 type AppTheme = "dark" | "light";
@@ -36,9 +37,14 @@ export default function App() {
 
   const toggleTheme = () => setTheme((current) => current === "dark" ? "light" : "dark");
 
-  return view === "reader"
-    ? <ReaderWindow isDarkMode={isDarkMode} />
-    : <LibraryView isDarkMode={isDarkMode} onToggleTheme={toggleTheme} />;
+  return (
+    <>
+      {view === "reader"
+        ? <ReaderWindow isDarkMode={isDarkMode} />
+        : <LibraryView isDarkMode={isDarkMode} onToggleTheme={toggleTheme} />}
+      <UpdateBanner />
+    </>
+  );
 }
 
 function ReaderWindow({ isDarkMode }: { isDarkMode: boolean }) {

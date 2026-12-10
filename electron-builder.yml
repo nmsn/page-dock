@@ -1,0 +1,33 @@
+appId: com.nmsn.pagedock
+productName: PageDock
+
+directories:
+  output: release
+
+files:
+  - dist/**
+  - electron/**
+  - package.json
+asarUnpack:
+  - "**/*.node"
+extraResources:
+  - from: native/vision-ocr/build/page-dock-ocr
+    to: native/vision-ocr/page-dock-ocr
+
+mac:
+  category: public.app-category.productivity
+  icon: assets/pagedock-app-icon.icns
+  # Self-signed identity kept in the login keychain, so that Squirrel.Mac accepts
+  # updates without an Apple Developer account. See README "Packaging and updates".
+  identity: PageDock Code Signing
+  # A self-signed certificate gains nothing from timestamps, and each timestamp
+  # request adds about two seconds per signed file. Remove this line when moving
+  # to a Developer ID certificate, which notarization requires to be timestamped.
+  timestamp: none
+  target:
+    - zip
+
+publish:
+  provider: github
+  owner: nmsn
+  repo: page-dock

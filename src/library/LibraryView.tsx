@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import useAppUpdate, { getUpdateAction, getUpdateStatus } from "../update/useAppUpdate";
 
 const formatBytes = (bytes: number) => {
   if (bytes < 1024) return `${bytes} B`;
@@ -22,8 +23,15 @@ export default function LibraryView({
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [shortcutDraft, setShortcutDraft] = useState("Alt+Shift+R");
+  const [appVersion, setAppVersion] = useState("");
   const [isSavingShortcut, setIsSavingShortcut] = useState(false);
   const [activePopover, setActivePopover] = useState(false);
+  const update = useAppUpdate();
+  const updateAction = getUpdateAction(update.state);
+  const updateStatus = getUpdateStatus(update.state);
+  const buildLabel = update.state.status === "unavailable"
+    ? (update.state.reason === "test-build" ? "（测试版）" : "（开发模式）")
+    : "";
 
   const refreshState = useCallback(async () => {
     const state = await window.pageDock.getLibraryState();
@@ -39,7 +47,10 @@ export default function LibraryView({
   }, [refreshState]);
 
   useEffect(() => {
-    window.pageDock.getAppInfo().then((info) => setShortcutDraft(info.toggleShortcut));
+    window.pageDock.getAppInfo().then((info) => {
+      setShortcutDraft(info.toggleShortcut);
+      setAppVersion(info.version);
+    });
   }, []);
 
   const runLibraryAction = async (
@@ -260,6 +271,31 @@ export default function LibraryView({
             >
               <span>{isWorking ? "正在刷新…" : "手动刷新目录"}</span><small>⌘ R</small>
             </button>
+            <div className="popover-divider" />
+            <div className="update-row">
+              <span>版本 {appVersion}{buildLabel}</span>
+              {updateAction && (
+                <button
+                  className={`ui-button ${updateAction.primary ? "ui-button-primary" : ""}`}
+                  type="button"
+                  disabled={updateAction.disabled}
+                  onClick={() => {
+                    if (updateAction.run) void update[updateAction.run]();
+                  }}
+                >
+                  {updateAction.label}
+                </button>
+              )}
+            </div>
+            {updateStatus && (
+              <p
+                className={`update-status ${update.state.status === "error" ? "is-error" : ""}`}
+                role="status"
+                aria-live="polite"
+              >
+                {updateStatus}
+              </p>
+            )}
           </section>
         )}
 

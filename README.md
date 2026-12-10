@@ -20,6 +20,27 @@ npm run dev
 
 The current development app has a local library window and a separate resizable, always-on-top reader. Add PDF/EPUB files directly or recursively scan folders and refresh them manually; missing files can be re-linked. PDF pages use width fitting and a selectable text layer; EPUB content reflows and scrolls. Drag the reader near a display corner to snap it; size and corner are saved. Reading position is saved for books in the local library, and the reader toolbar can jump through EPUB navigation and PDF outline entries. `Option+Shift+R` is the default global visibility shortcut; change it in the library window. Search covers native PDF text and EPUB chapters. For library PDFs, run local Apple Vision OCR on the current page or the whole book; recognition is sequential and cancellable, with cached results, selectable text on the original page, search integration, and a reflow view.
 
+## Packaging and updates
+
+```sh
+npm run dist                               # signed app, zip and update files in release/
+GH_TOKEN=$(gh auth token) npm run release  # the same build, uploaded to a GitHub Release draft
+```
+
+- **Signing.** Each build is signed with the self-signed identity `PageDock Code Signing` from the login keychain. macOS only installs an update that carries the same signature as the running app, so this certificate is what makes in-app updates work without an Apple Developer account. Back up `~/.page-dock/signing/PageDock-Code-Signing.p12` and its password (stored in the login keychain: `security find-generic-password -s "PageDock Code Signing" -a pagedock -w`): without them, apps that are already installed cannot update. To set up a new machine, import the `.p12` into the login keychain with `security import <file> -T /usr/bin/codesign`, then trust it with `security add-trusted-cert -r trustRoot -p codeSign ~/.page-dock/signing/PageDock-Code-Signing.cert.pem`.
+- **First launch on another Mac.** The app is not notarized, so Gatekeeper blocks its first launch: open System Settings → Privacy & Security and click "Open Anyway".
+- **Releasing.** Bump `version` in `package.json`, commit, push, and run `npm run release`. It uploads the build to a draft GitHub Release for the tag `v<version>`; publish the draft (on GitHub, or `gh release edit v<version> --draft=false`) before installed apps can see it. The app checks for updates 15 seconds after launch and every 4 hours, downloads in the background, and installs when the user clicks "重启更新" or quits.
+- **Data.** The packaged app shares `~/Library/Application Support/page-dock` with `npm run dev`, so the library and settings carry over.
+- **Developer ID later.** To switch to an Apple Developer ID, change `mac.identity`, remove `timestamp: none`, and add the notarization options in `electron-builder.yml`.
+
+See [ADR-002](docs/decisions/002-self-signed-updates.md) for why updates work this way and what was verified.
+
+### Local test installers
+
+Run `npm run dist:test` to build a signed Apple Silicon DMG in `release/test/`. Drag `PageDock Test.app` into Applications and eject the disk image. The test app has its own bundle ID (`com.nmsn.pagedock.test`) and disables release updates.
+
+On first launch, the test app creates `~/Library/Application Support/page-dock-test` for its library, settings, reading positions, and Chromium data. It references imported books at their original locations. To start a fresh test, quit PageDock Test and move that folder to the Trash. To uninstall, also move `PageDock Test.app` to the Trash. macOS may retain its own cache or launch records.
+
 ## License
 
 No project license has been selected yet. Do not assume that this repository grants reuse rights until a license is added.

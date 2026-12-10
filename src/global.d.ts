@@ -63,6 +63,15 @@ interface PageDockShortcutResult {
   error?: string;
 }
 
+type PageDockUpdateState =
+  | { status: "idle" }
+  | { status: "checking" }
+  | { status: "downloading"; version: string; percent: number }
+  | { status: "downloaded"; version: string }
+  | { status: "up-to-date"; version: string }
+  | { status: "error"; message: string }
+  | { status: "unavailable"; reason: "development" | "test-build" };
+
 interface Window {
   pageDock: {
     getAppInfo: () => Promise<PageDockAppInfo>;
@@ -81,5 +90,9 @@ interface Window {
     savePosition: (bookId: string, locator: PageDockReaderLocator) => Promise<void>;
     runOcr: (request: { bookId: string; page: number; language: PageDockOcrLanguage; imageData?: Uint8Array }) => Promise<PageDockOcrResponse>;
     onViewChange: (callback: (view: "library" | "reader") => void) => () => void;
+    getUpdateState: () => Promise<PageDockUpdateState>;
+    checkForUpdates: () => Promise<PageDockUpdateState>;
+    installUpdate: () => Promise<void>;
+    onUpdateState: (callback: (state: PageDockUpdateState) => void) => () => void;
   };
 }

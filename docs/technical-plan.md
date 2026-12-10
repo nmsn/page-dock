@@ -20,7 +20,7 @@
 | 决策 | 首版约定 |
 |---|---|
 | 平台和硬件 | macOS，Apple Silicon，先匹配开发机当前系统 |
-| 分发 | 自用开发版；不建设 App Store、签名公证和自动更新流程 |
+| 分发 | 独立 App；自签名 + GitHub Releases 应用内更新，不建设 App Store、不做 Apple 公证，见 [ADR-002](decisions/002-self-signed-updates.md) |
 | 应用技术栈 | Electron + React + TypeScript |
 | 主窗口 | 单一 BrowserWindow；书库列表与阅读器为两种视图 |
 | 阅读模式 | 始终置顶；拖到当前显示器四角附近自动吸附；窗口可自由拖动和调整大小 |

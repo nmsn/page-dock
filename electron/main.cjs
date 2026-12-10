@@ -6,6 +6,7 @@ const { execFile } = require("node:child_process");
 const { promisify } = require("node:util");
 const { app, BrowserWindow, dialog, globalShortcut, ipcMain, screen } = require("electron");
 const LibraryDatabase = require("./database.cjs");
+const { registerUpdater } = require("./updater.cjs");
 const execFileAsync = promisify(execFile);
 const OCR_LANGUAGE_MODES = new Set(["zh-Hans", "en-US", "mixed"]);
 const OCR_ENGINE_VERSION = "vision-1";
@@ -616,6 +617,10 @@ app.whenReady().then(() => {
     console.warn("Could not register the global reader shortcut.");
   }
   createMainWindow();
+  registerUpdater({
+    assertTrustedSender: assertReaderSender,
+    broadcast: (state) => mainWindow?.webContents.send("update:state", state),
+  });
 
   app.on("activate", () => {
     if (!mainWindow || mainWindow.isDestroyed()) createMainWindow();
