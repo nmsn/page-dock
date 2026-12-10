@@ -3,15 +3,18 @@ const path = require("node:path");
 const os = require("node:os");
 const { randomUUID } = require("node:crypto");
 const { execFile } = require("node:child_process");
+const { pathToFileURL } = require("node:url");
 const { promisify } = require("node:util");
-const { app, BrowserWindow, dialog, globalShortcut, ipcMain, screen } = require("electron");
+const { app, BrowserWindow, dialog, globalShortcut, ipcMain, screen, session } = require("electron");
 const LibraryDatabase = require("./database.cjs");
+const { createSettings } = require("./settings.cjs");
 const { registerUpdater } = require("./updater.cjs");
 const execFileAsync = promisify(execFile);
 const OCR_LANGUAGE_MODES = new Set(["zh-Hans", "en-US", "mixed"]);
 const OCR_ENGINE_VERSION = "vision-1";
 
-const DEV_SERVER_URL = "http://127.0.0.1:5173";
+const LEGACY_DEV_URL = "http://127.0.0.1:5173/";
+const RENDERER_FILE = path.join(__dirname, "../dist/index.html");
 const DEFAULT_TOGGLE_SHORTCUT = "Alt+Shift+R";
 const EDGE_SNAP_DISTANCE = 24;
 const EDGE_REVEAL_SIZE = 16;
@@ -25,7 +28,8 @@ let activeBookId;
 let toggleShortcutRegistered = false;
 let registeredToggleShortcut = DEFAULT_TOGGLE_SHORTCUT;
 let windowStatePath;
-let settingsFilePath;
+let settings;
+let rendererUrl;
 let dockedEdge = null;
 let expandedDockBounds = null;
 let edgeCollapsed = false;
@@ -82,26 +86,28 @@ const registerToggleShortcut = (accelerator) => {
 };
 
 const persistToggleShortcut = () => {
-  if (!settingsFilePath) return;
   try {
-    fs.writeFileSync(settingsFilePath, JSON.stringify({ toggleShortcut: registeredToggleShortcut }), "utf8");
+    settings.saveShortcut(registeredToggleShortcut);
   } catch (error) {
     console.warn("Could not save shortcut preference:", error.message);
   }
 };
 
+const getRendererUrl = () => {
+  if (app.isPackaged) return pathToFileURL(RENDERER_FILE);
+  if (!process.env.VITE_DEV_SERVER_URL) {
+    throw new Error("No development server address. Start PageDock with npm run dev.");
+  }
+  const url = new URL(process.env.VITE_DEV_SERVER_URL);
+  if (url.protocol !== "http:" || url.hostname !== "127.0.0.1" || url.username || url.password) {
+    throw new Error("The development server must be an HTTP address on 127.0.0.1.");
+  }
+  return url;
+};
+
 const loadView = (browserWindow, view) => {
-  if (process.env.VITE_DEV_SERVER_URL) {
-    const url = new URL(process.env.VITE_DEV_SERVER_URL);
-    url.searchParams.set("view", view);
-    return browserWindow.loadURL(url.href);
-  }
-  if (app.isPackaged) {
-    return browserWindow.loadFile(path.join(__dirname, "../dist/index.html"), {
-      query: { view },
-    });
-  }
-  const url = new URL(DEV_SERVER_URL);
+  if (app.isPackaged) return browserWindow.loadFile(RENDERER_FILE, { query: { view } });
+  const url = new URL(rendererUrl);
   url.searchParams.set("view", view);
   return browserWindow.loadURL(url.href);
 };
@@ -317,7 +323,10 @@ const createMainWindow = (initialView = "library") => {
     activeBookId = undefined;
     activeView = "library";
   });
-  void loadView(mainWindow, initialView);
+  void loadView(mainWindow, initialView).catch((error) => {
+    console.error("Could not load the PageDock interface:", error);
+    app.exit(1);
+  });
   return mainWindow;
 };
 
@@ -343,6 +352,17 @@ const assertLibrarySender = (event) => {
 const assertReaderSender = (event) => {
   if (!mainWindow || event.sender !== mainWindow.webContents) {
     throw new Error("Reader IPC request came from an untrusted window.");
+  }
+};
+
+const assertPreferencesSender = (event) => {
+  assertReaderSender(event);
+  if (!event.senderFrame || event.senderFrame !== event.sender.mainFrame) {
+    throw new Error("Preferences require the main PageDock frame.");
+  }
+  const url = new URL(event.senderFrame.url);
+  if (url.protocol !== rendererUrl.protocol || url.host !== rendererUrl.host || url.pathname !== rendererUrl.pathname) {
+    throw new Error("Preferences request came from an untrusted page.");
   }
 };
 
@@ -498,6 +518,16 @@ ipcMain.handle("library:get-state", (event) => {
   return { books: database.listBooks(), roots: database.listRoots() };
 });
 
+ipcMain.handle("settings:get-preferences", (event) => {
+  assertPreferencesSender(event);
+  return settings.getPreferences();
+});
+
+ipcMain.handle("settings:update-preferences", (event, patch) => {
+  assertPreferencesSender(event);
+  settings.updatePreferences(patch);
+});
+
 ipcMain.handle("settings:set-toggle-shortcut", (event, accelerator) => {
   assertLibrarySender(event);
   if (
@@ -602,17 +632,19 @@ ipcMain.handle("reader:run-ocr", (event, request) => {
   return runVisionOcr(request);
 });
 
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
+  rendererUrl = getRendererUrl();
   const userDataPath = app.getPath("userData");
   fs.mkdirSync(userDataPath, { recursive: true });
   windowStatePath = path.join(userDataPath, "page-dock-window.json");
-  settingsFilePath = path.join(userDataPath, "settings.json");
+  settings = createSettings(userDataPath, !app.isPackaged);
+  const legacyUrl = app.isPackaged ? rendererUrl.href : LEGACY_DEV_URL;
+  await settings.migratePreferences(BrowserWindow, session.defaultSession, legacyUrl).catch((error) => {
+    console.warn("Could not migrate reader preferences:", error.message);
+  });
   database = new LibraryDatabase(path.join(userDataPath, "page-dock.db"));
-  let savedShortcut = DEFAULT_TOGGLE_SHORTCUT;
-  try {
-    const settings = JSON.parse(fs.readFileSync(settingsFilePath, "utf8"));
-    if (typeof settings.toggleShortcut === "string") savedShortcut = settings.toggleShortcut;
-  } catch {}
+  const configuredShortcut = settings.getShortcut();
+  const savedShortcut = typeof configuredShortcut === "string" ? configuredShortcut : DEFAULT_TOGGLE_SHORTCUT;
   if (!registerToggleShortcut(savedShortcut) && !registerToggleShortcut(DEFAULT_TOGGLE_SHORTCUT)) {
     console.warn("Could not register the global reader shortcut.");
   }
@@ -630,6 +662,9 @@ app.whenReady().then(() => {
       scheduleEdgeCollapseIfPointerOutside(mainWindow);
     }
   });
+}).catch((error) => {
+  console.error("Could not start PageDock:", error.message);
+  app.exit(1);
 });
 
 app.on("will-quit", () => {
@@ -639,5 +674,5 @@ app.on("will-quit", () => {
 });
 
 app.on("window-all-closed", () => {
-  if (process.platform !== "darwin") app.quit();
+  if (database && process.platform !== "darwin") app.quit();
 });

@@ -2,6 +2,8 @@ const { contextBridge, ipcRenderer } = require("electron");
 
 const INVOKE_CHANNELS = new Set([
   "app:get-info",
+  "settings:get-preferences",
+  "settings:update-preferences",
   "settings:set-toggle-shortcut",
   "window:toggle-visibility",
   "library:get-state",
@@ -46,6 +48,8 @@ const send = (channel) => {
 
 contextBridge.exposeInMainWorld("pageDock", {
   getAppInfo: () => invoke("app:get-info"),
+  getPreferences: () => invoke("settings:get-preferences"),
+  updatePreferences: (patch) => invoke("settings:update-preferences", patch),
   setToggleShortcut: (accelerator) => invoke("settings:set-toggle-shortcut", accelerator),
   toggleVisibility: () => invoke("window:toggle-visibility"),
   edgePointerEnter: () => send("window:edge-pointer-enter"),

@@ -18,6 +18,8 @@ npm install
 npm run dev
 ```
 
+`npm run dev` builds the OCR helper, starts Vite on an available loopback port, and passes that address to Electron. Quit PageDock or press `Ctrl+C` to stop the development session.
+
 The current development app has a local library window and a separate resizable, always-on-top reader. Add PDF/EPUB files directly or recursively scan folders and refresh them manually; missing files can be re-linked. PDF pages use width fitting and a selectable text layer; EPUB content reflows and scrolls. Drag the reader near a display corner to snap it; size and corner are saved. Reading position is saved for books in the local library, and the reader toolbar can jump through EPUB navigation and PDF outline entries. `Option+Shift+R` is the default global visibility shortcut; change it in the library window. Search covers native PDF text and EPUB chapters. For library PDFs, run local Apple Vision OCR on the current page or the whole book; recognition is sequential and cancellable, with cached results, selectable text on the original page, search integration, and a reflow view.
 
 ## Packaging and updates
@@ -30,7 +32,7 @@ GH_TOKEN=$(gh auth token) npm run release  # the same build, uploaded to a GitHu
 - **Signing.** Each build is signed with the self-signed identity `PageDock Code Signing` from the login keychain. macOS only installs an update that carries the same signature as the running app, so this certificate is what makes in-app updates work without an Apple Developer account. Back up `~/.page-dock/signing/PageDock-Code-Signing.p12` and its password (stored in the login keychain: `security find-generic-password -s "PageDock Code Signing" -a pagedock -w`): without them, apps that are already installed cannot update. To set up a new machine, import the `.p12` into the login keychain with `security import <file> -T /usr/bin/codesign`, then trust it with `security add-trusted-cert -r trustRoot -p codeSign ~/.page-dock/signing/PageDock-Code-Signing.cert.pem`.
 - **First launch on another Mac.** The app is not notarized, so Gatekeeper blocks its first launch: open System Settings → Privacy & Security and click "Open Anyway".
 - **Releasing.** Bump `version` in `package.json`, commit, push, and run `npm run release`. It uploads the build to a draft GitHub Release for the tag `v<version>`; publish the draft (on GitHub, or `gh release edit v<version> --draft=false`) before installed apps can see it. The app checks for updates 15 seconds after launch and every 4 hours, downloads in the background, and installs when the user clicks "重启更新" or quits.
-- **Data.** The packaged app shares `~/Library/Application Support/page-dock` with `npm run dev`, so the library and settings carry over.
+- **Data.** The packaged app and `npm run dev` share the library and global shortcut in `~/Library/Application Support/page-dock`. Each keeps its own appearance and EPUB preferences in `settings.json`. On the first launch after upgrading, existing preferences are imported from the corresponding browser storage.
 - **Developer ID later.** To switch to an Apple Developer ID, change `mac.identity`, remove `timestamp: none`, and add the notarization options in `electron-builder.yml`.
 
 See [ADR-002](docs/decisions/002-self-signed-updates.md) for why updates work this way and what was verified.

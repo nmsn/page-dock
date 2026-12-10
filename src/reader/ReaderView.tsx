@@ -65,10 +65,10 @@ const flattenPdfOutline = (
 
 type EpubSection = ReturnType<Book["spine"]["get"]>;
 type EpubSearchMatch = { cfi: string; excerpt: string };
-type EpubLineSpacing = "book" | "1.2" | "1.4" | "1.6" | "1.8" | "2";
-type EpubTextColor = "#E7E7E7" | "#DFDFDF" | "#D8D8DC" | "#D0D1D6";
-type EpubBackgroundColor = "#0c0d10" | "#111216" | "#18191b" | "#202124";
-type EpubFontChoice = "book" | "system";
+type EpubLineSpacing = PageDockPreferences["epubLineSpacing"];
+type EpubTextColor = PageDockPreferences["epubTextColor"];
+type EpubBackgroundColor = PageDockPreferences["epubBackgroundColor"];
+type EpubFontChoice = PageDockPreferences["epubFontChoice"];
 type EpubRenderedContents = {
   document: Document;
   addClass: (name: string) => void;
@@ -85,18 +85,6 @@ const EPUB_BACKGROUND_COLORS: { color: EpubBackgroundColor; label: string }[] = 
 ];
 const EPUB_SYSTEM_FONT_FAMILY = '-apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif';
 const EPUB_SYSTEM_FONT_CSS = `body.page-dock-system-font, body.page-dock-system-font * { font-family: ${EPUB_SYSTEM_FONT_FAMILY} !important; }`;
-const EPUB_ZOOM_STORAGE_KEY = "page-dock:epub-zoom";
-
-const getSavedEpubZoom = () => {
-  try {
-    const value = Number(localStorage.getItem(EPUB_ZOOM_STORAGE_KEY));
-    return Number.isFinite(value) && value > 0
-      ? Math.min(2.5, Math.max(0.5, Math.round(value * 10) / 10))
-      : 1;
-  } catch {
-    return 1;
-  }
-};
 const EPUB_LINE_SPACING_CSS = EPUB_LINE_SPACINGS.map((spacing) => {
   const className = `page-dock-line-spacing-${spacing.replace(".", "-")}`;
   return `body.${className}, body.${className} * { line-height: ${spacing} !important; }`;
@@ -211,6 +199,8 @@ const searchEpubSection = (section: EpubSection, query: string, limit: number): 
 };
 
 const EPUB_LOCATION_CACHE_PREFIX = "page-dock:epub-locations:";
+// Development origins change between runs, so keep their disposable indexes in memory.
+const devLocationCache = window.location.protocol === "file:" ? null : new Map<string, string>();
 
 const getEpubLocationCacheKey = (key: string) =>
   `${EPUB_LOCATION_CACHE_PREFIX}${encodeURIComponent(key)}`;
@@ -218,14 +208,17 @@ const getEpubLocationCacheKey = (key: string) =>
 const loadCachedEpubLocations = (book: Book, cacheKey?: string) => {
   if (!cacheKey) return false;
   try {
-    const serialized = localStorage.getItem(getEpubLocationCacheKey(cacheKey));
+    const serialized = devLocationCache
+      ? devLocationCache.get(cacheKey)
+      : localStorage.getItem(getEpubLocationCacheKey(cacheKey));
     if (!serialized) return false;
     book.locations.load(serialized);
     return book.locations.length() > 1;
   } catch (cause) {
     console.warn("Could not load cached EPUB locations:", cause);
     try {
-      localStorage.removeItem(getEpubLocationCacheKey(cacheKey));
+      if (devLocationCache) devLocationCache.delete(cacheKey);
+      else localStorage.removeItem(getEpubLocationCacheKey(cacheKey));
     } catch {
       // Ignore storage failures; location generation can still recover the index.
     }
@@ -236,10 +229,9 @@ const loadCachedEpubLocations = (book: Book, cacheKey?: string) => {
 const saveCachedEpubLocations = (book: Book, cacheKey?: string) => {
   if (!cacheKey || book.locations.length() <= 1) return;
   try {
-    localStorage.setItem(
-      getEpubLocationCacheKey(cacheKey),
-      book.locations.save(),
-    );
+    const serialized = book.locations.save();
+    if (devLocationCache) devLocationCache.set(cacheKey, serialized);
+    else localStorage.setItem(getEpubLocationCacheKey(cacheKey), serialized);
   } catch (cause) {
     // A very large location map can exceed localStorage. Progress still works for this session.
     console.warn("Could not cache EPUB locations:", cause);
@@ -297,44 +289,17 @@ const generateEpubLocationsSafely = async (book: Book, chars: number) => {
   return { count: locations.length, skipped };
 };
 
-export default function ReaderView({ isDarkMode }: { isDarkMode: boolean }) {
+export default function ReaderView({ preferences, onPreferencesChange }: {
+  preferences: PageDockPreferences;
+  onPreferencesChange: (patch: Partial<PageDockPreferences>) => void;
+}) {
   const [document, setDocument] = useState<OpenDocument | null>(null);
   const [activePopover, setActivePopover] = useState<"toc" | "search" | "more" | null>(null);
-  const [zoom, setZoom] = useState(1);
+  const [pdfZoom, setPdfZoom] = useState(1);
+  const { epubLineSpacing, epubTextColor, epubBackgroundColor, epubFontChoice } = preferences;
+  const isDarkMode = preferences.theme === "dark";
+  const zoom = document?.format === "EPUB" ? preferences.epubZoom : pdfZoom;
   const [pdfPageCount, setPdfPageCount] = useState(0);
-  const [epubLineSpacing, setEpubLineSpacing] = useState<EpubLineSpacing>(() => {
-    try {
-      const value = localStorage.getItem("page-dock:epub-line-spacing");
-      return value && (EPUB_LINE_SPACINGS as string[]).includes(value) ? value as EpubLineSpacing : "book";
-    } catch {
-      return "book";
-    }
-  });
-  const [epubTextColor, setEpubTextColor] = useState<EpubTextColor>(() => {
-    try {
-      const value = localStorage.getItem("page-dock:epub-text-color");
-      return EPUB_TEXT_COLORS.includes(value as EpubTextColor) ? value as EpubTextColor : "#E7E7E7";
-    } catch {
-      return "#E7E7E7";
-    }
-  });
-  const [epubBackgroundColor, setEpubBackgroundColor] = useState<EpubBackgroundColor>(() => {
-    try {
-      const value = localStorage.getItem("page-dock:epub-background-color");
-      return EPUB_BACKGROUND_COLORS.some((option) => option.color === value)
-        ? value as EpubBackgroundColor
-        : "#18191b";
-    } catch {
-      return "#18191b";
-    }
-  });
-  const [epubFontChoice, setEpubFontChoice] = useState<EpubFontChoice>(() => {
-    try {
-      return localStorage.getItem("page-dock:epub-font-choice") === "system" ? "system" : "book";
-    } catch {
-      return "book";
-    }
-  });
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [navigationItems, setNavigationItems] = useState<ReaderNavigationItem[]>([]);
@@ -492,9 +457,7 @@ export default function ReaderView({ isDarkMode }: { isDarkMode: boolean }) {
           locator: payload.locator,
           locationCacheKey: `library:${payload.book.id}:${payload.book.size}:${payload.book.modifiedAt}`,
         });
-        setZoom(payload.book.format === "PDF"
-          ? (payload.locator?.format === "pdf" ? payload.locator.zoom ?? 1 : 1)
-          : getSavedEpubZoom());
+        setPdfZoom(payload.locator?.format === "pdf" ? payload.locator.zoom ?? 1 : 1);
       } catch (cause) {
         if (isActive) setError(cause instanceof Error ? cause.message : "加载书籍失败。");
       } finally {
@@ -518,7 +481,7 @@ export default function ReaderView({ isDarkMode }: { isDarkMode: boolean }) {
 
     setError("");
     setIsLoading(true);
-    setZoom(extension === "epub" ? getSavedEpubZoom() : 1);
+    if (extension === "pdf") setPdfZoom(1);
     try {
       const buffer = await file.arrayBuffer();
       setNavigationItems([]);
@@ -550,53 +513,10 @@ export default function ReaderView({ isDarkMode }: { isDarkMode: boolean }) {
     }
   };
 
-  const handleEpubLineSpacingChange = (value: EpubLineSpacing) => {
-    setEpubLineSpacing(value);
-    try {
-      localStorage.setItem("page-dock:epub-line-spacing", value);
-    } catch {
-      // Keep the setting for this session when local storage is unavailable.
-    }
-  };
-
-  const handleEpubTextColorChange = (value: EpubTextColor) => {
-    setEpubTextColor(value);
-    try {
-      localStorage.setItem("page-dock:epub-text-color", value);
-    } catch {
-      // Keep the setting for this session when local storage is unavailable.
-    }
-  };
-
-  const handleEpubBackgroundColorChange = (value: EpubBackgroundColor) => {
-    setEpubBackgroundColor(value);
-    try {
-      localStorage.setItem("page-dock:epub-background-color", value);
-    } catch {
-      // Keep the setting for this session when local storage is unavailable.
-    }
-  };
-
-
-  const handleEpubFontChoiceChange = (value: EpubFontChoice) => {
-    setEpubFontChoice(value);
-    try {
-      localStorage.setItem("page-dock:epub-font-choice", value);
-    } catch {
-      // Keep the setting for this session when local storage is unavailable.
-    }
-  };
-
   const updateZoom = (value: number) => {
     const nextZoom = Math.min(2.5, Math.max(0.5, Math.round(value * 10) / 10));
-    setZoom(nextZoom);
-    if (document?.format === "EPUB") {
-      try {
-        localStorage.setItem(EPUB_ZOOM_STORAGE_KEY, String(nextZoom));
-      } catch {
-        // Keep the setting for this session when local storage is unavailable.
-      }
-    }
+    if (document?.format === "EPUB") onPreferencesChange({ epubZoom: nextZoom });
+    else setPdfZoom(nextZoom);
   };
 
   const adjustZoom = (delta: number) => updateZoom(zoom + delta);
@@ -836,7 +756,7 @@ export default function ReaderView({ isDarkMode }: { isDarkMode: boolean }) {
               <select
                 id="epubLineSpacing"
                 value={epubLineSpacing}
-                onChange={(event) => handleEpubLineSpacingChange(event.target.value as EpubLineSpacing)}
+                onChange={(event) => onPreferencesChange({ epubLineSpacing: event.target.value as EpubLineSpacing })}
               >
                 <option value="book">按原书设置</option>
                 <option value="1.2">紧凑 · 1.2</option>
@@ -849,7 +769,7 @@ export default function ReaderView({ isDarkMode }: { isDarkMode: boolean }) {
               <select
                 id="epubFontChoice"
                 value={epubFontChoice}
-                onChange={(event) => handleEpubFontChoiceChange(event.target.value as EpubFontChoice)}
+                onChange={(event) => onPreferencesChange({ epubFontChoice: event.target.value as EpubFontChoice })}
               >
                 <option value="book">原书字体</option>
                 <option value="system">系统字体</option>
@@ -868,7 +788,7 @@ export default function ReaderView({ isDarkMode }: { isDarkMode: boolean }) {
                           aria-label={`字体颜色 ${color}`}
                           aria-pressed={epubTextColor === color}
                           title={color}
-                          onClick={() => handleEpubTextColorChange(color)}
+                          onClick={() => onPreferencesChange({ epubTextColor: color })}
                         />
                       ))}
                     </div>
@@ -883,7 +803,7 @@ export default function ReaderView({ isDarkMode }: { isDarkMode: boolean }) {
                           type="button"
                           aria-pressed={epubBackgroundColor === color}
                           title={`${label} · ${color}`}
-                          onClick={() => handleEpubBackgroundColorChange(color)}
+                          onClick={() => onPreferencesChange({ epubBackgroundColor: color })}
                         >
                           <span className="reader-background-color-swatch" style={{ backgroundColor: color }} />
                           <span className="reader-background-color-label">

@@ -9,7 +9,7 @@
     "node": ">=22.12.0"
   },
   "scripts": {
-    "dev": "concurrently -k -s first \"vite --host 127.0.0.1\" \"wait-on http://127.0.0.1:5173 && electron .\"",
+    "dev": "node scripts/dev.mjs",
     "predev": "npm run build:ocr",
     "build:ocr": "mkdir -p native/vision-ocr/build && swiftc -O -framework Vision -framework AppKit -framework ImageIO -o native/vision-ocr/build/page-dock-ocr native/vision-ocr/main.swift",
     "build:icon": "python3 scripts/build-icon.py && node scripts/install-dev-icon.mjs",
@@ -33,11 +33,9 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
-    "concurrently": "^10.1.0",
     "electron": "^45.6.1",
     "electron-builder": "^26.18.0",
     "typescript": "^7.0.2",
-    "vite": "^8.4.1",
-    "wait-on": "^9.5.1"
+    "vite": "^8.4.1"
   }
 }

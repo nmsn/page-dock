@@ -64,6 +64,15 @@ interface PageDockShortcutResult {
   error?: string;
 }
 
+interface PageDockPreferences {
+  theme: "dark" | "light";
+  epubZoom: number;
+  epubLineSpacing: "book" | "1.2" | "1.4" | "1.6" | "1.8" | "2";
+  epubTextColor: "#E7E7E7" | "#DFDFDF" | "#D8D8DC" | "#D0D1D6";
+  epubBackgroundColor: "#0c0d10" | "#111216" | "#18191b" | "#202124";
+  epubFontChoice: "book" | "system";
+}
+
 type PageDockUpdateState =
   | { status: "idle" }
   | { status: "checking" }
@@ -76,6 +85,8 @@ type PageDockUpdateState =
 interface Window {
   pageDock: {
     getAppInfo: () => Promise<PageDockAppInfo>;
+    getPreferences: () => Promise<PageDockPreferences>;
+    updatePreferences: (patch: Partial<PageDockPreferences>) => Promise<void>;
     setToggleShortcut: (accelerator: string) => Promise<PageDockShortcutResult>;
     toggleVisibility: () => Promise<void>;
     edgePointerEnter: () => void;
