@@ -1,0 +1,31 @@
+scripts/dev.mjs
+  s_3401180f2ac34c::t_0b6b30b946ad6d 3,5,22-35,37-38
+README.md
+  s_3401180f2ac34c::t_0b6b30b946ad6d 11,17-18,21,30-31,36-37,44
+docs/decisions/002-self-signed-updates.md
+  s_3401180f2ac34c::t_0b6b30b946ad6d 13
+electron/main.cjs
+  s_3401180f2ac34c::t_0b6b30b946ad6d 100,450
+package.json
+  s_3401180f2ac34c::t_b249df7bc41ae1 8,13,15-19,21
+pnpm-workspace.yaml
+  s_3401180f2ac34c::t_b249df7bc41ae1 1-6
+pnpm-lock.yaml
+  s_3401180f2ac34c::t_a11c17c3e79529 1-3278
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "d41cacd8f70287a7e34bad154ae715e738c415db",
+  "prompts": {},
+  "sessions": {
+    "s_3401180f2ac34c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2549f-f134-7220-830a-117e3efb57b6",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "nmsn <136696700@qq.com>"
+    }
+  }
+}
