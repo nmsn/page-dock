@@ -1,0 +1,48 @@
+README.md
+  s_3401180f2ac34c::t_d2879a5bc96512 21-22,35
+vite.config.ts
+  s_3401180f2ac34c::t_d2879a5bc96512 12
+src/reader/ReaderView.tsx
+  s_3401180f2ac34c::t_65561fdee597d0 68-71,202-203,211-213,220-221,232-234,292-295,298-301,460,484,518-519,759,772,791,806
+electron/preference-defaults.json
+  s_3401180f2ac34c::t_486efce9f70467 1-8
+src/main.tsx
+  s_3401180f2ac34c::t_efbb386767f1ea 3,7-22
+src/App.tsx
+  s_3401180f2ac34c::t_efbb386767f1ea 1,7,11-12,16-24,26,31,38-41,50
+src/global.d.ts
+  s_3401180f2ac34c::t_3f0483b8eede31 67-75,88-89
+electron/main.cjs
+  s_3401180f2ac34c::t_3f0483b8eede31 6,8,10,16-17,31-32,90,96-99,101-103,105-110,326-329,358-368,521-530,635-636,640-644,646-647,665-667
+  s_3401180f2ac34c::t_5769a7fbc2d9ad 677
+electron/preload.cjs
+  s_3401180f2ac34c::t_3f0483b8eede31 5-6,51-52
+electron/settings.cjs
+  s_3401180f2ac34c::t_486efce9f70467 1-39,47,67,69-81,84-89,91-126,128-129,135-139
+  s_3401180f2ac34c::t_a3539906c32fb9 90,127,130-134
+  s_3401180f2ac34c::t_1d89b078c76c38 46,49,51-54,64-66,68,82-83
+  s_3401180f2ac34c::t_a6d5eefbe4a353 40-45,48,50,55-63
+scripts/dev.mjs
+  s_3401180f2ac34c::t_d2879a5bc96512 1-48
+package.json
+  s_3401180f2ac34c::t_d2879a5bc96512 12
+  s_3401180f2ac34c::t_20c16a7ff6fa96 39
+package-lock.json
+  s_3401180f2ac34c::t_b128f6fc480a56 27
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "0b85935bfbda386ee32b6605cb1d505b9bab9bb2",
+  "prompts": {},
+  "sessions": {
+    "s_3401180f2ac34c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2549f-f134-7220-830a-117e3efb57b6",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "nmsn <136696700@qq.com>"
+    }
+  }
+}
