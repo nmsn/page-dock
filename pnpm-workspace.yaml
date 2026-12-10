@@ -1,0 +1,6 @@
+allowBuilds:
+  # The project's postinstall rebuilds this dependency for Electron.
+  better-sqlite3: false
+  core-js: false
+  electron-winstaller: false
+  es5-ext: false

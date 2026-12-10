@@ -5,20 +5,20 @@
   "type": "module",
   "description": "A floating PDF and EPUB reader for macOS",
   "main": "electron/main.cjs",
+  "packageManager": "pnpm@11.7.0",
   "engines": {
     "node": ">=22.12.0"
   },
   "scripts": {
-    "dev": "node scripts/dev.mjs",
-    "predev": "npm run build:ocr",
+    "dev": "pnpm run build:ocr && node scripts/dev.mjs",
     "build:ocr": "mkdir -p native/vision-ocr/build && swiftc -O -framework Vision -framework AppKit -framework ImageIO -o native/vision-ocr/build/page-dock-ocr native/vision-ocr/main.swift",
-    "build:icon": "python3 scripts/build-icon.py && node scripts/install-dev-icon.mjs",
-    "build": "npm run build:ocr && tsc --noEmit && vite build",
-    "dist": "npm run build && electron-builder --mac --publish never",
-    "dist:test": "npm run build && electron-builder --config electron-builder.test.yml --mac --arm64 --publish never",
-    "release": "npm run build && electron-builder --mac --publish always",
+    "build:icon": "python3 scripts/build-icon.py",
+    "build": "pnpm run build:ocr && tsc --noEmit && vite build",
+    "dist": "pnpm run build && electron-builder --mac --publish never",
+    "dist:test": "pnpm run build && electron-builder --config electron-builder.test.yml --mac --arm64 --publish never",
+    "release": "pnpm run build && electron-builder --mac --publish always",
     "typecheck": "tsc --noEmit",
-    "postinstall": "electron-rebuild -f -w better-sqlite3 && node scripts/install-dev-icon.mjs"
+    "postinstall": "electron-rebuild -f -w better-sqlite3"
   },
   "dependencies": {
     "better-sqlite3": "^13.2.0",

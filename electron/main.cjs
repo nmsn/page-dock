@@ -97,7 +97,7 @@ const persistToggleShortcut = () => {
 const getRendererUrl = () => {
   if (app.isPackaged) return pathToFileURL(RENDERER_FILE);
   if (!process.env.VITE_DEV_SERVER_URL) {
-    throw new Error("No development server address. Start PageDock with npm run dev.");
+    throw new Error("No development server address. Start PageDock with pnpm run dev.");
   }
   const url = new URL(process.env.VITE_DEV_SERVER_URL);
   if (url.protocol !== "http:" || url.hostname !== "127.0.0.1" || url.username || url.password) {
@@ -447,7 +447,7 @@ const runVisionOcr = async (request) => {
   const helperPath = app.isPackaged
     ? path.join(process.resourcesPath, "native/vision-ocr/page-dock-ocr")
     : path.join(app.getAppPath(), "native/vision-ocr/build/page-dock-ocr");
-  if (!fs.existsSync(helperPath)) throw new Error("Vision OCR helper is missing; run npm run build:ocr.");
+  if (!fs.existsSync(helperPath)) throw new Error("Vision OCR helper is missing; run pnpm run build:ocr.");
   const tempPath = path.join(os.tmpdir(), `page-dock-ocr-${process.pid}-${randomUUID()}.${isPng ? "png" : "jpg"}`);
   try {
     await fs.promises.writeFile(tempPath, signature, { mode: 0o600 });

@@ -10,7 +10,7 @@
 
 ## 决策
 
-- 用 `electron-builder` 打包为 zip，输出到 `release/`；`npm run dist` 只打包，`npm run release` 打包并上传到 GitHub Release。
+- 用 `electron-builder` 打包为 zip，输出到 `release/`。`pnpm run dist` 只打包，`pnpm run release` 打包并上传到 GitHub Release。
 - 用登录钥匙串中的自签名证书 `PageDock Code Signing` 签名，不公证、不申请时间戳。它的 designated requirement 绑定证书，而不是某一次构建，所以 Squirrel.Mac 接受后续版本。
 - 用 `electron-updater` 以 GitHub Releases 为更新源。发布脚本上传到 Draft Release，手动发布后已安装的应用才能看到更新。
 - 更新体验：启动 15 秒后检查一次，之后每 4 小时检查；后台下载；下载完成后窗口底部出现"重启更新"提示，列表页和阅读页都有，也可以退出时自动安装。后台检查失败保持安静，手动检查失败给出中文原因。
