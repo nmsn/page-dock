@@ -7,6 +7,33 @@ const FORMAT_BY_EXTENSION = new Map([
   [".pdf", "PDF"],
   [".epub", "EPUB"],
 ]);
+const isMissingFile = (error) => error.code === "ENOENT" || error.code === "ENOTDIR";
+
+const parseLocator = (locatorJson) => {
+  try {
+    return locatorJson ? JSON.parse(locatorJson) : null;
+  } catch {
+    return null;
+  }
+};
+
+const getReadingProgress = (locator, format) => {
+  if (format === "PDF" && locator?.format === "pdf" && Number.isSafeInteger(locator.page) && locator.page > 0) {
+    const totalPages = Number.isSafeInteger(locator.totalPages) && locator.totalPages >= locator.page
+      ? locator.totalPages : undefined;
+    return { format: "pdf", page: locator.page, totalPages };
+  }
+  if (format === "EPUB" && locator?.format === "epub" && Number.isFinite(locator.fraction)
+    && locator.fraction >= 0 && locator.fraction <= 1) {
+    return { format: "epub", fraction: locator.fraction };
+  }
+  return null;
+};
+
+const isWithinRoot = (filePath, rootPath) => {
+  const relative = path.relative(rootPath, filePath);
+  return relative !== ".." && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
+};
 
 class LibraryDatabase {
   constructor(databasePath) {
@@ -48,6 +75,11 @@ class LibraryDatabase {
         createdAt INTEGER NOT NULL,
         PRIMARY KEY (bookId, page, language, fileVersion, engineVersion)
       );
+      CREATE TABLE IF NOT EXISTS epub_locations_cache (
+        bookId TEXT PRIMARY KEY REFERENCES books(id) ON DELETE CASCADE,
+        fileVersion TEXT NOT NULL,
+        locationsJson TEXT NOT NULL
+      );
     `);
 
     this.upsertBook = this.db.prepare(`
@@ -65,10 +97,13 @@ class LibraryDatabase {
 
   listBooks() {
     return this.db.prepare(`
-      SELECT id, path, rootPath, format, title, size, modifiedAt, availability, addedAt, lastReadAt
-      FROM books
-      ORDER BY COALESCE(lastReadAt, 0) DESC, title COLLATE NOCASE ASC
-    `).all();
+      SELECT books.*, reading_positions.locatorJson
+      FROM books LEFT JOIN reading_positions ON reading_positions.bookId = books.id
+      ORDER BY COALESCE(books.lastReadAt, 0) DESC, books.title COLLATE NOCASE ASC
+    `).all().map(({ locatorJson, ...book }) => ({
+      ...book,
+      readingProgress: getReadingProgress(parseLocator(locatorJson), book.format),
+    }));
   }
 
   listRoots() {
@@ -90,6 +125,10 @@ class LibraryDatabase {
     this.db.prepare("UPDATE books SET availability = 'missing' WHERE id = ?").run(id);
   }
 
+  removeBook(id) {
+    return this.db.prepare("DELETE FROM books WHERE id = ?").run(id).changes > 0;
+  }
+
   async relocateBook(id, filePath) {
     const existing = this.getBook(id);
     if (!existing) throw new Error("Book not found in the library.");
@@ -101,11 +140,7 @@ class LibraryDatabase {
     }
     const stat = await fs.stat(realPath);
     if (!stat.isFile()) throw new Error("The selected path is not a file.");
-    const relative = existing.rootPath ? path.relative(existing.rootPath, realPath) : "..";
-    const rootPath = existing.rootPath &&
-      relative !== ".." &&
-      !relative.startsWith(`..${path.sep}`) &&
-      !path.isAbsolute(relative)
+    const rootPath = existing.rootPath && isWithinRoot(realPath, existing.rootPath)
       ? existing.rootPath
       : null;
     this.db.prepare(`
@@ -137,45 +172,66 @@ class LibraryDatabase {
   }
 
   async addRoots(rootPaths) {
-    const roots = [];
+    const selectedRoots = new Set();
     for (const rootPath of rootPaths) {
       const realPath = await fs.realpath(rootPath);
       const stat = await fs.stat(realPath);
       if (!stat.isDirectory()) throw new Error("Selected library root is not a directory.");
-      roots.push(realPath);
+      selectedRoots.add(realPath);
     }
+    const roots = [...selectedRoots];
+    const records = new Map();
+    const errors = [];
+    for (const root of roots) await this.scanDirectory(root, root, records, errors);
+
+    // A selected folder can contain previously imported paths that are now missing.
+    const existing = this.db.prepare("SELECT id, path FROM books").all()
+      .filter((book) => !records.has(book.path) && roots.some((root) => isWithinRoot(book.path, root)));
+    const { states } = await this.checkFiles(existing);
     const insertRoot = this.db.prepare(
       "INSERT INTO library_roots (path, addedAt) VALUES (?, ?) ON CONFLICT(path) DO NOTHING",
     );
-    const add = this.db.transaction((items) => {
-      for (const root of items) insertRoot.run(root, Date.now());
-    });
-    add(roots);
-    return this.refreshRoots();
+    this.db.transaction(() => {
+      for (const root of roots) insertRoot.run(root, Date.now());
+      for (const record of records.values()) this.upsertBook.run(record);
+      this.updateFileStates(states);
+    })();
+    return { scannedFiles: records.size, unavailableRoots: errors.length, books: this.listBooks() };
   }
 
-  async refreshRoots() {
-    const roots = this.listRoots().map((root) => root.path);
-    const records = [];
-    const errors = [];
-    for (const root of roots) {
+  async checkFiles(books) {
+    const states = [];
+    let unavailableFiles = 0;
+    for (const book of books) {
       try {
-        await this.scanDirectory(root, root, records, errors);
+        const stat = await fs.stat(book.path);
+        states.push({ ...book, stat: stat.isFile() ? stat : null });
       } catch (error) {
-        errors.push({ path: root, message: error.message });
+        if (isMissingFile(error)) states.push({ ...book, stat: null });
+        else unavailableFiles += 1;
       }
     }
+    return { states, unavailableFiles };
+  }
 
-    const refresh = this.db.transaction((items) => {
-      this.db.prepare("UPDATE books SET availability = 'missing' WHERE rootPath IS NOT NULL").run();
-      for (const item of items) this.upsertBook.run(item);
-    });
-    refresh(records);
-    return {
-      scannedFiles: records.length,
-      unavailableRoots: errors.length,
-      books: this.listBooks(),
-    };
+  updateFileStates(states) {
+    const update = this.db.prepare(`
+      UPDATE books SET availability = 'available', size = ?, modifiedAt = ? WHERE id = ? AND path = ?
+    `);
+    const markMissing = this.db.prepare("UPDATE books SET availability = 'missing' WHERE id = ? AND path = ?");
+    let missingFiles = 0;
+    for (const { id, path: filePath, stat } of states) {
+      if (stat) update.run(stat.size, Math.floor(stat.mtimeMs), id, filePath);
+      else missingFiles += markMissing.run(id, filePath).changes;
+    }
+    return missingFiles;
+  }
+
+  async refreshBooks() {
+    const books = this.db.prepare("SELECT id, path FROM books").all();
+    const { states, unavailableFiles } = await this.checkFiles(books);
+    const missingFiles = this.db.transaction(() => this.updateFileStates(states))();
+    return { checkedFiles: books.length, missingFiles, unavailableFiles, books: this.listBooks() };
   }
 
   async scanDirectory(directory, libraryRoot, records, errors) {
@@ -192,8 +248,12 @@ class LibraryDatabase {
       if (entry.isDirectory()) {
         await this.scanDirectory(entryPath, libraryRoot, records, errors);
       } else if (entry.isFile()) {
-        const record = await this.readBookRecord(entryPath, libraryRoot);
-        if (record) records.push(record);
+        try {
+          const record = await this.readBookRecord(entryPath, libraryRoot);
+          if (record && !records.has(record.path)) records.set(record.path, record);
+        } catch (error) {
+          if (!isMissingFile(error)) errors.push({ path: entryPath, message: error.message });
+        }
       }
     }
   }
@@ -206,12 +266,11 @@ class LibraryDatabase {
     const realPath = await fs.realpath(filePath);
     const stat = await fs.stat(realPath);
     if (!stat.isFile()) return null;
-    const root = rootPath ? await fs.realpath(rootPath) : null;
     const existing = this.db.prepare("SELECT id, addedAt, lastReadAt FROM books WHERE path = ?").get(realPath);
     return {
       id: existing?.id || randomUUID(),
       path: realPath,
-      rootPath: root,
+      rootPath,
       format,
       title: path.basename(realPath, extension),
       size: stat.size,
@@ -232,12 +291,19 @@ class LibraryDatabase {
 
   getPosition(bookId) {
     const row = this.db.prepare("SELECT locatorJson FROM reading_positions WHERE bookId = ?").get(bookId);
-    if (!row) return null;
-    try {
-      return JSON.parse(row.locatorJson);
-    } catch {
-      return null;
-    }
+    return parseLocator(row?.locatorJson);
+  }
+
+  getEpubLocations(bookId, fileVersion) {
+    return this.db.prepare("SELECT locationsJson FROM epub_locations_cache WHERE bookId = ? AND fileVersion = ?")
+      .get(bookId, fileVersion)?.locationsJson ?? null;
+  }
+
+  saveEpubLocations(bookId, fileVersion, locationsJson) {
+    this.db.prepare(`
+      INSERT INTO epub_locations_cache (bookId, fileVersion, locationsJson) VALUES (?, ?, ?)
+      ON CONFLICT(bookId) DO UPDATE SET fileVersion = excluded.fileVersion, locationsJson = excluded.locationsJson
+    `).run(bookId, fileVersion, locationsJson);
   }
 
   getOcrPageCache(bookId, page, language, fileVersion, engineVersion) {

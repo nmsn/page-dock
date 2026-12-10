@@ -91,7 +91,7 @@ button:disabled { cursor: default; opacity: .48; }
   display: grid;
   width: 100%;
   min-height: 57px;
-  grid-template-columns: minmax(0, 1fr) 52px 48px;
+  grid-template-columns: minmax(0, 1fr) 52px 48px 56px;
   align-items: center;
   gap: 8px;
   padding: 7px 9px;
@@ -115,6 +115,7 @@ button:disabled { cursor: default; opacity: .48; }
 .library-book-row.is-missing .library-book-title span::after { color: var(--warning); content: " · 文件缺失"; }
 .format-pill { width: fit-content; padding: 3px 5px; border: 1px solid #2b2c33; border-radius: 5px; background: #17181d; color: #a4a6b0; font-size: 7px; font-weight: 650; letter-spacing: .04em; }
 .book-size { color: var(--quiet); font-size: 8px; text-align: right; white-space: nowrap; }
+.book-progress { color: var(--muted); font-size: 9px; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
 
 .library-empty { display: flex; max-width: 280px; flex-direction: column; align-items: center; gap: 6px; color: var(--muted); font-size: 10px; text-align: center; }
 .library-empty strong { color: #d1d1d7; font-size: 12px; font-weight: 560; }
@@ -410,7 +411,7 @@ button.popover-row:hover { background: #24252c; color: var(--text-strong); }
 
 @keyframes popover-in { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: translateY(0); } }
 @media (max-width: 420px) {
-  .library-book-row { grid-template-columns: minmax(0, 1fr) 42px 42px; gap: 5px; padding-right: 6px; padding-left: 6px; }
+  .library-book-row { grid-template-columns: minmax(0, 1fr) 40px 42px 52px; gap: 5px; padding-right: 6px; padding-left: 6px; }
   .reader-tool-group { gap: 1px; padding: 2px; }
   .reader-tool-group .tool-label { display: none; }
   .reader-tool-group .ui-button { min-width: 25px; padding: 0 4px; }

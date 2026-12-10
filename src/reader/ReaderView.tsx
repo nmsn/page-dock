@@ -21,6 +21,7 @@ type OpenDocument = {
   buffer: ArrayBuffer;
   locator?: PageDockReaderLocator | null;
   locationCacheKey?: string;
+  fileVersion?: string;
 };
 
 type ReaderNavigationItem = {
@@ -205,20 +206,26 @@ const devLocationCache = window.location.protocol === "file:" ? null : new Map<s
 const getEpubLocationCacheKey = (key: string) =>
   `${EPUB_LOCATION_CACHE_PREFIX}${encodeURIComponent(key)}`;
 
-const loadCachedEpubLocations = (book: Book, cacheKey?: string) => {
-  if (!cacheKey) return false;
+const loadCachedEpubLocations = async (book: Book, { id, fileVersion, locationCacheKey }: OpenDocument) => {
   try {
-    const serialized = devLocationCache
-      ? devLocationCache.get(cacheKey)
-      : localStorage.getItem(getEpubLocationCacheKey(cacheKey));
+    let serialized: string | null | undefined;
+    if (id && fileVersion) {
+      serialized = await window.pageDock.getEpubLocations(id, fileVersion);
+    } else if (locationCacheKey) {
+      serialized = devLocationCache
+        ? devLocationCache.get(locationCacheKey)
+        : localStorage.getItem(getEpubLocationCacheKey(locationCacheKey));
+    }
     if (!serialized) return false;
     book.locations.load(serialized);
     return book.locations.length() > 1;
   } catch (cause) {
     console.warn("Could not load cached EPUB locations:", cause);
     try {
-      if (devLocationCache) devLocationCache.delete(cacheKey);
-      else localStorage.removeItem(getEpubLocationCacheKey(cacheKey));
+      if (locationCacheKey) {
+        if (devLocationCache) devLocationCache.delete(locationCacheKey);
+        else localStorage.removeItem(getEpubLocationCacheKey(locationCacheKey));
+      }
     } catch {
       // Ignore storage failures; location generation can still recover the index.
     }
@@ -226,12 +233,16 @@ const loadCachedEpubLocations = (book: Book, cacheKey?: string) => {
   }
 };
 
-const saveCachedEpubLocations = (book: Book, cacheKey?: string) => {
-  if (!cacheKey || book.locations.length() <= 1) return;
+const saveCachedEpubLocations = async (book: Book, { id, fileVersion, locationCacheKey }: OpenDocument) => {
+  if (book.locations.length() <= 1) return;
   try {
     const serialized = book.locations.save();
-    if (devLocationCache) devLocationCache.set(cacheKey, serialized);
-    else localStorage.setItem(getEpubLocationCacheKey(cacheKey), serialized);
+    if (id && fileVersion) {
+      await window.pageDock.saveEpubLocations(id, fileVersion, serialized);
+    } else if (locationCacheKey) {
+      if (devLocationCache) devLocationCache.set(locationCacheKey, serialized);
+      else localStorage.setItem(getEpubLocationCacheKey(locationCacheKey), serialized);
+    }
   } catch (cause) {
     // A very large location map can exceed localStorage. Progress still works for this session.
     console.warn("Could not cache EPUB locations:", cause);
@@ -326,22 +337,29 @@ export default function ReaderView({ preferences, onPreferencesChange }: {
   } | null>(null);
   const positionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  const flushPosition = useCallback(async () => {
+    if (positionTimerRef.current) clearTimeout(positionTimerRef.current);
+    positionTimerRef.current = null;
+    const pending = pendingPositionRef.current;
+    pendingPositionRef.current = null;
+    if (!pending) return;
+    await window.pageDock.savePosition(pending.bookId, pending.locator).catch((cause: unknown) => {
+      console.error("Could not save reading position:", cause);
+    });
+  }, []);
+
   const queuePositionSave = useCallback((locator: PageDockReaderLocator) => {
     const bookId = document?.id;
     if (!bookId) return;
     pendingPositionRef.current = { bookId, locator };
     if (positionTimerRef.current) clearTimeout(positionTimerRef.current);
-    positionTimerRef.current = setTimeout(() => {
-      const pending = pendingPositionRef.current;
-      pendingPositionRef.current = null;
-      positionTimerRef.current = null;
-      if (pending) {
-        void window.pageDock.savePosition(pending.bookId, pending.locator).catch((cause: unknown) => {
-          console.error("Could not save reading position:", cause);
-        });
-      }
-    }, 350);
-  }, [document?.id]);
+    positionTimerRef.current = setTimeout(() => void flushPosition(), 350);
+  }, [document?.id, flushPosition]);
+
+  const backToLibrary = async () => {
+    await flushPosition();
+    await window.pageDock.showLibrary();
+  };
 
   const handleNavigationItems = useCallback((items: ReaderNavigationItem[]) => {
     setNavigationItems(items);
@@ -408,15 +426,7 @@ export default function ReaderView({ preferences, onPreferencesChange }: {
     setSearchRequestId((current) => current + 1);
   };
 
-  useEffect(() => () => {
-    if (positionTimerRef.current) clearTimeout(positionTimerRef.current);
-    const pending = pendingPositionRef.current;
-    if (pending) {
-      void window.pageDock.savePosition(pending.bookId, pending.locator).catch((cause: unknown) => {
-        console.error("Could not save reading position:", cause);
-      });
-    }
-  }, []);
+  useEffect(() => () => { void flushPosition(); }, [flushPosition]);
 
   useEffect(() => {
     let isActive = true;
@@ -455,7 +465,7 @@ export default function ReaderView({ preferences, onPreferencesChange }: {
           format: payload.book.format,
           buffer: data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength) as ArrayBuffer,
           locator: payload.locator,
-          locationCacheKey: `library:${payload.book.id}:${payload.book.size}:${payload.book.modifiedAt}`,
+          fileVersion: `${payload.book.size}:${payload.book.modifiedAt}`,
         });
         setPdfZoom(payload.locator?.format === "pdf" ? payload.locator.zoom ?? 1 : 1);
       } catch (cause) {
@@ -602,7 +612,7 @@ export default function ReaderView({ preferences, onPreferencesChange }: {
           <button
             className="ui-button reader-back-button"
             type="button"
-            onClick={() => void window.pageDock.showLibrary()}
+            onClick={() => void backToLibrary()}
             aria-label="返回书库"
           >
             <span className="ui-glyph" aria-hidden="true">←</span><span className="tool-label">书库</span>
@@ -909,6 +919,16 @@ function PdfDocumentView({
         if (isActive) {
           setPdf(loadedPdf);
           onPageCountRef.current(loadedPdf.numPages);
+          const previous = document.locator?.format === "pdf" ? document.locator : undefined;
+          const page = Math.min(previous?.page ?? 1, loadedPdf.numPages);
+          onCurrentPageRef.current(page);
+          onPositionRef.current({
+            format: "pdf",
+            page,
+            totalPages: loadedPdf.numPages,
+            offset: previous?.page === page ? previous.offset : undefined,
+            zoom: previous?.zoom,
+          });
         }
       },
       (cause: unknown) => {
@@ -1056,14 +1076,16 @@ function PdfDocumentView({
     const locator = document.locator;
     if (!pdf || locator?.format !== "pdf") return;
     const timer = setTimeout(() => {
+      const page = Math.min(locator.page, pdf.numPages);
       const root = scrollRootRef.current;
       const target = root?.querySelector<HTMLElement>(
-        `[data-page-number="${locator.page}"]`,
+        `[data-page-number="${page}"]`,
       );
       if (!root || !target) return;
       const rootTop = root.getBoundingClientRect().top;
       const pageTop = target.getBoundingClientRect().top;
-      root.scrollTop += pageTop - rootTop - 14 + (locator.offset || 0);
+      const offset = page === locator.page ? (locator.offset ?? 0) : 0;
+      root.scrollTop += pageTop - rootTop - 14 + offset;
     }, 160);
     return () => clearTimeout(timer);
   }, [document, pdf]);
@@ -1104,7 +1126,7 @@ function PdfDocumentView({
 
   const handleScroll = () => {
     const root = scrollRootRef.current;
-    if (!root) return;
+    if (!root || !pdf) return;
     const anchorTop = root.getBoundingClientRect().top + 14;
     const pages = [...root.querySelectorAll<HTMLElement>("[data-page-number]")];
     const currentPage = pages.find((page) => page.getBoundingClientRect().bottom > anchorTop)
@@ -1114,7 +1136,7 @@ function PdfDocumentView({
     if (!Number.isSafeInteger(pageNumber) || pageNumber < 1) return;
     onCurrentPageRef.current(pageNumber);
     const offset = Math.max(0, anchorTop - currentPage.getBoundingClientRect().top);
-    onPositionRef.current({ format: "pdf", page: pageNumber, offset, zoom });
+    onPositionRef.current({ format: "pdf", page: pageNumber, totalPages: pdf.numPages, offset, zoom });
   };
 
   if (error) return <div className="reader-message error-message">{error}</div>;
@@ -1459,14 +1481,12 @@ function EpubDocumentView({
           // here: malformed navigation in some EPUBs can leave that promise unresolved even though
           // the reader itself is usable.
           if (!isActive) return;
-          const loadedFromCache = loadCachedEpubLocations(
-            activeBook,
-            document.locationCacheKey,
-          );
+          const loadedFromCache = await loadCachedEpubLocations(activeBook, document);
+          if (!isActive) return;
           if (!loadedFromCache) {
             const generated = await generateEpubLocationsSafely(activeBook, 1000);
             if (!isActive) return;
-            saveCachedEpubLocations(activeBook, document.locationCacheKey);
+            void saveCachedEpubLocations(activeBook, document);
             if (generated.skipped > 0) {
               console.warn(`Skipped ${generated.skipped} malformed EPUB section(s) while generating progress.`);
             }

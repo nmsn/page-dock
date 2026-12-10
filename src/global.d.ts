@@ -20,20 +20,27 @@ interface PageDockBook {
 }
 
 interface PageDockLibraryState {
-  books: PageDockBook[];
+  books: PageDockLibraryBook[];
   roots: { path: string; addedAt: number }[];
 }
 
+interface PageDockLibraryBook extends PageDockBook {
+  readingProgress: { format: "pdf"; page: number; totalPages?: number } | { format: "epub"; fraction: number } | null;
+}
+
 interface PageDockLibraryResult {
-  books: PageDockBook[];
+  books: PageDockLibraryBook[];
   canceled?: boolean;
   addedOrUpdated?: number;
   scannedFiles?: number;
+  checkedFiles?: number;
+  missingFiles?: number;
+  unavailableFiles?: number;
   unavailableRoots?: number;
 }
 
 type PageDockReaderLocator =
-  | { format: "pdf"; page: number; offset?: number; zoom?: number }
+  | { format: "pdf"; page: number; totalPages?: number; offset?: number; zoom?: number }
   | { format: "epub"; cfi: string; href?: string; fraction?: number };
 
 interface PageDockBookPayload {
@@ -95,11 +102,15 @@ interface Window {
     chooseFiles: () => Promise<PageDockLibraryResult>;
     chooseFolders: () => Promise<PageDockLibraryResult>;
     refreshLibrary: () => Promise<PageDockLibraryResult>;
-    relocateBook: (bookId: string) => Promise<{ books: PageDockBook[] }>;
+    relocateBook: (bookId: string) => Promise<PageDockLibraryResult>;
+    showBookMenu: (bookId: string) => Promise<void>;
+    onBookRemoved: (callback: () => void) => () => void;
     openBook: (bookId: string) => Promise<void>;
     showLibrary: () => Promise<void>;
     getCurrentBook: () => Promise<PageDockBookPayload | null>;
     savePosition: (bookId: string, locator: PageDockReaderLocator) => Promise<void>;
+    getEpubLocations: (bookId: string, fileVersion: string) => Promise<string | null>;
+    saveEpubLocations: (bookId: string, fileVersion: string, locations: string) => Promise<void>;
     runOcr: (request: { bookId: string; page: number; language: PageDockOcrLanguage; imageData?: Uint8Array }) => Promise<PageDockOcrResponse>;
     onViewChange: (callback: (view: "library" | "reader") => void) => () => void;
     getUpdateState: () => Promise<PageDockUpdateState>;

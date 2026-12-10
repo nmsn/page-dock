@@ -14,6 +14,17 @@ const formatBytes = (bytes: number) => {
 const getDisplayPath = (filePath: string) =>
   filePath.split(/[\\/]/).filter(Boolean).slice(-2).join("/");
 
+const formatReadingProgress = (book: PageDockLibraryBook) => {
+  const progress = book.readingProgress;
+  if (progress?.format === "pdf") {
+    return progress.totalPages
+      ? `${Math.round((progress.page / progress.totalPages) * 100)}%`
+      : `第 ${progress.page} 页`;
+  }
+  if (progress?.format === "epub") return `${Math.round(progress.fraction * 100)}%`;
+  return book.lastReadAt === null ? "未读" : "—";
+};
+
 export default function LibraryView({
   isDarkMode,
   onToggleTheme,
@@ -50,6 +61,14 @@ export default function LibraryView({
       })
       .finally(() => setIsLoading(false));
   }, [refreshState]);
+
+  useEffect(() => window.pageDock.onBookRemoved(() => {
+    void refreshState().then(() => {
+      setToast({ kind: "success", message: "已从书库移除。" });
+    }).catch(() => {
+      setToast({ kind: "error", message: "书目已移除，但暂时无法刷新列表。" });
+    });
+  }), [refreshState]);
 
   useEffect(() => {
     if (!toast) return;
@@ -93,13 +112,13 @@ export default function LibraryView({
   const handleChooseFolders = () =>
     runLibraryAction(
       () => window.pageDock.chooseFolders(),
-      (result) => `扫描完成：发现 ${result.scannedFiles || 0} 个 PDF/EPUB 文件。`,
+      (result) => `扫描完成：发现 ${result.scannedFiles ?? 0} 个 PDF/EPUB 文件${result.unavailableRoots ? `，${result.unavailableRoots} 项无法访问` : ""}。`,
     );
 
   const handleRefresh = () =>
     runLibraryAction(
       () => window.pageDock.refreshLibrary(),
-      (result) => `刷新完成：检查 ${result.scannedFiles || 0} 个文件。`,
+      (result) => `已检查 ${result.checkedFiles ?? 0} 本书${result.missingFiles ? `，${result.missingFiles} 本缺失` : ""}${result.unavailableFiles ? `，${result.unavailableFiles} 本无法检查` : ""}。`,
     );
 
   const handleOpenBook = async (book: PageDockBook) => {
@@ -124,6 +143,13 @@ export default function LibraryView({
 
   const handleRelocateBook = (book: PageDockBook) =>
     runLibraryAction(() => window.pageDock.relocateBook(book.id), () => "书籍路径已更新。");
+
+  const handleBookMenu = (book: PageDockBook) => {
+    if (isWorking) return;
+    void window.pageDock.showBookMenu(book.id).catch(() => {
+      setToast({ kind: "error", message: "无法打开书目菜单。" });
+    });
+  };
 
   const handleSaveShortcut = async () => {
     setToast(null);
@@ -166,30 +192,43 @@ export default function LibraryView({
               <span>添加 PDF/EPUB 文件，或选择一个目录进行递归扫描。</span>
             </div>
           ) : (
-            library.books.map((book) => (
-              <article
-                className={`library-book-row ${book.availability === "missing" ? "is-missing" : ""}`}
-                key={book.id}
-                role="button"
-                tabIndex={isWorking ? -1 : 0}
-                aria-disabled={isWorking}
-                onClick={() => handleSelectBook(book)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" || event.key === " ") {
+            library.books.map((book) => {
+              const progress = formatReadingProgress(book);
+              const progressLabel = `阅读进度：${progress === "—" ? "暂无记录" : progress}`;
+              const openLabel = book.availability === "missing" ? "文件缺失，点击重新定位" : "点击打开";
+              return (
+                <article
+                  className={`library-book-row ${book.availability === "missing" ? "is-missing" : ""}`}
+                  key={book.id}
+                  role="button"
+                  tabIndex={isWorking ? -1 : 0}
+                  aria-disabled={isWorking}
+                  onClick={() => handleSelectBook(book)}
+                  onContextMenu={(event) => {
                     event.preventDefault();
-                    handleSelectBook(book);
-                  }
-                }}
-                aria-label={`${book.title}${book.availability === "missing" ? "，文件缺失，点击重新定位" : "，点击打开"}`}
-              >
-                <span className="library-book-title">
-                  <strong title={book.title}>{book.title}</strong>
-                  <span title={book.path}>{getDisplayPath(book.path)}</span>
-                </span>
-                <span className="format-pill">{book.format}</span>
-                <span className="book-size">{formatBytes(book.size)}</span>
-              </article>
-            ))
+                    handleBookMenu(book);
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" || event.key === " ") {
+                      event.preventDefault();
+                      handleSelectBook(book);
+                    } else if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) {
+                      event.preventDefault();
+                      handleBookMenu(book);
+                    }
+                  }}
+                  aria-label={`${book.title}，${progressLabel}，${openLabel}`}
+                >
+                  <span className="library-book-title">
+                    <strong title={book.title}>{book.title}</strong>
+                    <span title={book.path}>{getDisplayPath(book.path)}</span>
+                  </span>
+                  <span className="format-pill">{book.format}</span>
+                  <span className="book-size">{formatBytes(book.size)}</span>
+                  <span className="book-progress" title={progressLabel}>{progress}</span>
+                </article>
+              );
+            })
           )}
         </div>
 
@@ -273,9 +312,9 @@ export default function LibraryView({
               className="popover-row popover-action-row"
               type="button"
               onClick={() => void handleRefresh()}
-              disabled={isWorking || library.roots.length === 0}
+              disabled={isWorking || (library.books.length === 0 && !loadError)}
             >
-              <span>{isWorking ? "正在刷新…" : "手动刷新目录"}</span><small>⌘ R</small>
+              <span>{isWorking ? "正在刷新…" : "刷新书库"}</span>
             </button>
             <div className="popover-divider" />
             <div className="update-row">

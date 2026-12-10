@@ -5,13 +5,14 @@ const { randomUUID } = require("node:crypto");
 const { execFile } = require("node:child_process");
 const { pathToFileURL } = require("node:url");
 const { promisify } = require("node:util");
-const { app, BrowserWindow, dialog, globalShortcut, ipcMain, screen, session } = require("electron");
+const { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, screen, session } = require("electron");
 const LibraryDatabase = require("./database.cjs");
 const { createSettings } = require("./settings.cjs");
 const { registerUpdater } = require("./updater.cjs");
 const execFileAsync = promisify(execFile);
 const OCR_LANGUAGE_MODES = new Set(["zh-Hans", "en-US", "mixed"]);
 const OCR_ENGINE_VERSION = "vision-1";
+const EPUB_INDEX_VERSION = "epub-1";
 
 const LEGACY_DEV_URL = "http://127.0.0.1:5173/";
 const RENDERER_FILE = path.join(__dirname, "../dist/index.html");
@@ -372,15 +373,19 @@ const readCurrentBook = async () => {
   if (!book) return null;
   try {
     const stat = await fs.promises.stat(book.path);
-    if (!stat.isFile()) throw new Error("Not a file.");
+    if (!stat.isFile()) {
+      database.markMissing(book.id);
+      return { book: database.getBook(book.id), data: null, locator: database.getPosition(book.id) };
+    }
     const data = await fs.promises.readFile(book.path);
+    database.updateFileStates([{ id: book.id, path: book.path, stat }]);
     return {
-      book,
+      book: database.getBook(book.id),
       data: new Uint8Array(data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength)),
       locator: database.getPosition(book.id),
     };
-  } catch {
-    database.markMissing(book.id);
+  } catch (error) {
+    if (error.code === "ENOENT" || error.code === "ENOTDIR") database.markMissing(book.id);
     return {
       book: database.getBook(book.id),
       data: null,
@@ -467,6 +472,7 @@ const normalizeLocator = (book, locator) => {
       locator.format !== "pdf" ||
       !Number.isSafeInteger(locator.page) ||
       locator.page < 1 ||
+      (locator.totalPages !== undefined && (!Number.isSafeInteger(locator.totalPages) || locator.totalPages < locator.page)) ||
       (locator.offset !== undefined && (!Number.isFinite(locator.offset) || locator.offset < 0)) ||
       (locator.zoom !== undefined && (!Number.isFinite(locator.zoom) || locator.zoom < 0.25 || locator.zoom > 5))
     ) {
@@ -475,6 +481,7 @@ const normalizeLocator = (book, locator) => {
     return {
       format: "pdf",
       page: locator.page,
+      ...(locator.totalPages === undefined ? {} : { totalPages: locator.totalPages }),
       ...(locator.offset === undefined ? {} : { offset: locator.offset }),
       ...(locator.zoom === undefined ? {} : { zoom: locator.zoom }),
     };
@@ -573,7 +580,40 @@ ipcMain.handle("library:choose-folders", async (event) => {
 
 ipcMain.handle("library:refresh", (event) => {
   assertLibrarySender(event);
-  return database.refreshRoots();
+  return database.refreshBooks();
+});
+
+ipcMain.handle("library:show-book-menu", (event, bookId) => {
+  assertLibrarySender(event);
+  if (!event.senderFrame || event.senderFrame !== event.sender.mainFrame) {
+    throw new Error("The book menu requires the main PageDock frame.");
+  }
+  if (typeof bookId !== "string" || bookId.length > 64) throw new TypeError("Invalid book identifier.");
+  const book = database.getBook(bookId);
+  if (!book) return;
+  const window = mainWindow;
+
+  const confirmRemoval = async () => {
+    if (window.isDestroyed() || activeView !== "library") return;
+    const { response } = await dialog.showMessageBox(window, {
+      type: "warning",
+      message: `从书库移除「${book.title}」？`,
+      detail: "这本书的阅读进度、OCR 结果和 EPUB 位置索引会被清除。原文件会留在原处。",
+      buttons: ["取消", "移除"],
+      defaultId: 0,
+      cancelId: 0,
+    });
+    if (response !== 1 || window.isDestroyed() || activeView !== "library") return;
+    if (database.removeBook(book.id)) window.webContents.send("library:book-removed");
+  };
+
+  const menu = Menu.buildFromTemplate([{
+    label: "从书库移除…",
+    click: () => void confirmRemoval().catch((error) => {
+      dialog.showErrorBox("无法移除书目", error.message);
+    }),
+  }]);
+  menu.popup({ window });
 });
 
 ipcMain.handle("library:relocate-book", async (event, bookId) => {
@@ -625,6 +665,25 @@ ipcMain.handle("reader:save-position", (event, bookId, locator) => {
   const book = database.getBook(bookId);
   if (!book) throw new Error("Book not found in the library.");
   database.savePosition(bookId, normalizeLocator(book, locator));
+});
+
+const getEpubCacheVersion = (event, bookId, fileVersion) => {
+  assertReaderSender(event);
+  if (typeof bookId !== "string" || bookId !== activeBookId) return null;
+  const book = database.getBook(bookId);
+  if (book?.format !== "EPUB" || fileVersion !== `${book.size}:${book.modifiedAt}`) return null;
+  return `${EPUB_INDEX_VERSION}:${fileVersion}`;
+};
+
+ipcMain.handle("reader:get-epub-locations", (event, bookId, fileVersion) => {
+  const version = getEpubCacheVersion(event, bookId, fileVersion);
+  return version ? database.getEpubLocations(bookId, version) : null;
+});
+
+ipcMain.handle("reader:save-epub-locations", (event, bookId, fileVersion, locationsJson) => {
+  const version = getEpubCacheVersion(event, bookId, fileVersion);
+  if (!version || typeof locationsJson !== "string" || locationsJson.length > 16 * 1024 * 1024) return;
+  database.saveEpubLocations(bookId, version, locationsJson);
 });
 
 ipcMain.handle("reader:run-ocr", (event, request) => {
