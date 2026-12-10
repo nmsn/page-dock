@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import useAppUpdate, { getUpdateAction, getUpdateStatus } from "../update/useAppUpdate";
 
+const TOAST_DURATION_MS = { success: 4000, error: 8000 };
+
+type LibraryToast = { kind: keyof typeof TOAST_DURATION_MS; message: string };
+
 const formatBytes = (bytes: number) => {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
@@ -20,8 +24,8 @@ export default function LibraryView({
   const [library, setLibrary] = useState<PageDockLibraryState>({ books: [], roots: [] });
   const [isLoading, setIsLoading] = useState(true);
   const [isWorking, setIsWorking] = useState(false);
-  const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
+  const [loadError, setLoadError] = useState("");
+  const [toast, setToast] = useState<LibraryToast | null>(null);
   const [shortcutDraft, setShortcutDraft] = useState("Alt+Shift+R");
   const [appVersion, setAppVersion] = useState("");
   const [isSavingShortcut, setIsSavingShortcut] = useState(false);
@@ -36,15 +40,24 @@ export default function LibraryView({
   const refreshState = useCallback(async () => {
     const state = await window.pageDock.getLibraryState();
     setLibrary(state);
+    setLoadError("");
   }, []);
 
   useEffect(() => {
     refreshState()
       .catch((cause: unknown) => {
-        setError(cause instanceof Error ? cause.message : "读取书库失败。");
+        setLoadError(cause instanceof Error ? cause.message : "读取书库失败。");
       })
       .finally(() => setIsLoading(false));
   }, [refreshState]);
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = window.setTimeout(() => {
+      setToast((current) => (current === toast ? null : current));
+    }, TOAST_DURATION_MS[toast.kind]);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
 
   useEffect(() => {
     window.pageDock.getAppInfo().then((info) => {
@@ -57,15 +70,15 @@ export default function LibraryView({
     action: () => Promise<PageDockLibraryResult>,
     successMessage: (result: PageDockLibraryResult) => string,
   ) => {
-    setError("");
-    setNotice("");
+    setToast(null);
     setIsWorking(true);
     try {
       const result = await action();
+      if (result.canceled) return;
       await refreshState();
-      setNotice(successMessage(result));
+      setToast({ kind: "success", message: successMessage(result) });
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "书库操作失败。");
+      setToast({ kind: "error", message: cause instanceof Error ? cause.message : "书库操作失败。" });
     } finally {
       setIsWorking(false);
     }
@@ -91,12 +104,12 @@ export default function LibraryView({
 
   const handleOpenBook = async (book: PageDockBook) => {
     if (book.availability !== "available") return;
-    setError("");
+    setToast(null);
     try {
       await window.pageDock.openBook(book.id);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "无法打开这本书。");
-      await refreshState();
+      setToast({ kind: "error", message: cause instanceof Error ? cause.message : "无法打开这本书。" });
+      await refreshState().catch(() => {});
     }
   };
 
@@ -109,35 +122,23 @@ export default function LibraryView({
     }
   };
 
-  const handleRelocateBook = async (book: PageDockBook) => {
-    setError("");
-    setIsWorking(true);
-    try {
-      await window.pageDock.relocateBook(book.id);
-      await refreshState();
-      setNotice("书籍路径已更新。");
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "重新定位失败。");
-    } finally {
-      setIsWorking(false);
-    }
-  };
+  const handleRelocateBook = (book: PageDockBook) =>
+    runLibraryAction(() => window.pageDock.relocateBook(book.id), () => "书籍路径已更新。");
 
   const handleSaveShortcut = async () => {
-    setError("");
-    setNotice("");
+    setToast(null);
     setIsSavingShortcut(true);
     try {
       const result = await window.pageDock.setToggleShortcut(shortcutDraft.trim());
       if (!result.ok) {
-        setError(result.error || "快捷键不可用。");
+        setToast({ kind: "error", message: result.error || "快捷键不可用。" });
         setShortcutDraft(result.shortcut);
       } else {
         setShortcutDraft(result.shortcut);
-        setNotice("全局快捷键已更新。");
+        setToast({ kind: "success", message: "全局快捷键已更新。" });
       }
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "保存快捷键失败。");
+      setToast({ kind: "error", message: cause instanceof Error ? cause.message : "保存快捷键失败。" });
     } finally {
       setIsSavingShortcut(false);
     }
@@ -151,9 +152,14 @@ export default function LibraryView({
     >
       <div className="window-drag-region" aria-hidden="true" />
       <section className="library-surface" aria-label="书籍列表">
-        <div className={`library-book-rows thin-scrollbar ${isLoading || library.books.length === 0 ? "is-empty" : ""}`}>
+        <div className={`library-book-rows thin-scrollbar ${isLoading || loadError || library.books.length === 0 ? "is-empty" : ""}`}>
           {isLoading ? (
             <div className="library-empty">正在读取书库…</div>
+          ) : loadError ? (
+            <div className="library-empty" role="alert">
+              <strong>读取书库失败</strong>
+              <span>{loadError}</span>
+            </div>
           ) : library.books.length === 0 ? (
             <div className="library-empty">
               <strong>书库还是空的</strong>
@@ -301,9 +307,9 @@ export default function LibraryView({
 
         <div className="library-hint" aria-hidden="true">移入列表显示操作</div>
 
-        {(error || notice) && (
-          <p className={`library-toast ${error ? "is-error" : ""}`} role="status" aria-live="polite">
-            {error || notice}
+        {toast && (
+          <p className={`library-toast ${toast.kind === "error" ? "is-error" : ""}`} role="status" aria-live="polite">
+            {toast.message}
           </p>
         )}
       </section>

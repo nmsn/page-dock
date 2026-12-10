@@ -26,6 +26,7 @@ interface PageDockLibraryState {
 
 interface PageDockLibraryResult {
   books: PageDockBook[];
+  canceled?: boolean;
   addedOrUpdated?: number;
   scannedFiles?: number;
   unavailableRoots?: number;

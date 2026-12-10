@@ -527,7 +527,7 @@ ipcMain.handle("library:choose-files", async (event) => {
     properties: ["openFile", "multiSelections"],
     filters: [{ name: "PDF and EPUB", extensions: ["pdf", "epub"] }],
   });
-  if (result.canceled) return { addedOrUpdated: 0, books: database.listBooks() };
+  if (result.canceled) return { canceled: true, books: database.listBooks() };
   return database.addFiles(result.filePaths);
 });
 
@@ -537,7 +537,7 @@ ipcMain.handle("library:choose-folders", async (event) => {
     title: "Add library folders",
     properties: ["openDirectory", "multiSelections"],
   });
-  if (result.canceled) return { scannedFiles: 0, unavailableRoots: 0, books: database.listBooks() };
+  if (result.canceled) return { canceled: true, books: database.listBooks() };
   return database.addRoots(result.filePaths);
 });
 
@@ -560,7 +560,7 @@ ipcMain.handle("library:relocate-book", async (event, bookId) => {
     filters: [{ name: book.format, extensions: [extension] }],
   });
   if (result.canceled || result.filePaths.length === 0) {
-    return { books: database.listBooks() };
+    return { canceled: true, books: database.listBooks() };
   }
   await database.relocateBook(bookId, result.filePaths[0]);
   return { books: database.listBooks() };
