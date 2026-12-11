@@ -4,6 +4,8 @@
   "private": true,
   "type": "module",
   "description": "A floating PDF and EPUB reader for macOS",
+  "license": "MIT",
+  "author": "nmsn",
   "main": "electron/main.cjs",
   "packageManager": "pnpm@11.7.0",
   "engines": {
@@ -18,6 +20,7 @@
     "dist:test": "pnpm run build && electron-builder --config electron-builder.test.yml --mac --arm64 --publish never",
     "release": "pnpm run build && electron-builder --mac --publish always",
     "typecheck": "tsc --noEmit",
+    "notices": "node scripts/generate-notices.mjs",
     "postinstall": "electron-rebuild -f -w better-sqlite3"
   },
   "dependencies": {

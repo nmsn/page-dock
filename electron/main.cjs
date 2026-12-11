@@ -5,7 +5,7 @@ const { randomUUID } = require("node:crypto");
 const { execFile } = require("node:child_process");
 const { pathToFileURL } = require("node:url");
 const { promisify } = require("node:util");
-const { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, screen, session } = require("electron");
+const { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, screen, session, shell } = require("electron");
 const LibraryDatabase = require("./database.cjs");
 const { createSettings } = require("./settings.cjs");
 const { registerUpdater } = require("./updater.cjs");
@@ -40,6 +40,13 @@ let moveTimer;
 let resizeTimer;
 let persistTimer;
 let pendingPersistWindow;
+let noticesWindow;
+
+const escapeHtml = (value) => String(value)
+  .replaceAll("&", "&amp;")
+  .replaceAll("<", "&lt;")
+  .replaceAll(">", "&gt;")
+  .replaceAll('"', "&quot;");
 
 const toggleWindowVisibility = () => {
   if (!mainWindow || mainWindow.isDestroyed()) return;
@@ -52,6 +59,82 @@ const toggleWindowVisibility = () => {
     mainWindow.focus();
     scheduleEdgeCollapseIfPointerOutside(mainWindow);
   }
+};
+
+const openNoticesWindow = () => {
+  if (noticesWindow && !noticesWindow.isDestroyed()) {
+    noticesWindow.focus();
+    return;
+  }
+
+  const noticesPath = path.join(app.getAppPath(), "THIRD-PARTY-NOTICES.md");
+  let notices;
+  try {
+    notices = fs.readFileSync(noticesPath, "utf8");
+  } catch (error) {
+    dialog.showErrorBox("Open Source Notices", `Could not read THIRD-PARTY-NOTICES.md:\n${error.message}`);
+    return;
+  }
+
+  const html = `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Open Source Notices</title>
+  <style>
+    :root { color-scheme: dark; }
+    body { margin: 0; padding: 24px; background: #0c0d10; color: #e7e7eb; font: 13px/1.6 -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; }
+    pre { margin: 0; white-space: pre-wrap; word-break: break-word; font: 12px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; }
+  </style>
+</head>
+<body><pre>${escapeHtml(notices)}</pre></body>
+</html>`;
+
+  noticesWindow = new BrowserWindow({
+    width: 760,
+    height: 680,
+    title: "Open Source Notices",
+    autoHideMenuBar: true,
+    backgroundColor: "#0c0d10",
+    webPreferences: {
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+    },
+  });
+  noticesWindow.on("closed", () => {
+    noticesWindow = undefined;
+  });
+  noticesWindow.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`);
+};
+
+const createApplicationMenu = () => {
+  const template = [
+    ...(process.platform === "darwin" ? [{ role: "appMenu" }] : []),
+    { role: "fileMenu" },
+    { role: "editMenu" },
+    { role: "viewMenu" },
+    { role: "windowMenu" },
+    {
+      role: "help",
+      submenu: [
+        {
+          label: "PageDock on GitHub",
+          click: () => void shell.openExternal("https://github.com/nmsn/page-dock"),
+        },
+        {
+          label: "Open Source Notices",
+          click: () => openNoticesWindow(),
+        },
+        {
+          label: "Report an Issue",
+          click: () => void shell.openExternal("https://github.com/nmsn/page-dock/issues"),
+        },
+      ],
+    },
+  ];
+  Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 };
 
 const syncWindowLevel = (browserWindow = mainWindow) => {
@@ -707,6 +790,7 @@ app.whenReady().then(async () => {
   if (!registerToggleShortcut(savedShortcut) && !registerToggleShortcut(DEFAULT_TOGGLE_SHORTCUT)) {
     console.warn("Could not register the global reader shortcut.");
   }
+  createApplicationMenu();
   createMainWindow();
   registerUpdater({
     assertTrustedSender: assertReaderSender,
