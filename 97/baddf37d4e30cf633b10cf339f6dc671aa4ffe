@@ -1,0 +1,28 @@
+scripts/publish-release.mjs
+  s_892588d1425e57::t_a3a74d9f5fcd50 1-11,20-22,41-52,54-65
+  s_892588d1425e57::t_2adf385a42de06 24
+  s_892588d1425e57::t_a2706a66255228 23,25-28
+  s_892588d1425e57::t_52878f33a87744 12-19,29-40,53
+package.json
+  s_892588d1425e57::t_a3a74d9f5fcd50 21
+docs/decisions/002-self-signed-updates.md
+  s_892588d1425e57::t_a3a74d9f5fcd50 15,41
+docs/development.md
+  s_892588d1425e57::t_a3a74d9f5fcd50 42,48
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "97baddf37d4e30cf633b10cf339f6dc671aa4ffe",
+  "prompts": {},
+  "sessions": {
+    "s_892588d1425e57": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a262fd-d243-7423-9ef6-06966c131445",
+        "model": "zcode/GLM-5.4"
+      },
+      "human_author": "nmsn <136696700@qq.com>"
+    }
+  }
+}
