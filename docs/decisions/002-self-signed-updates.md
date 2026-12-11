@@ -12,7 +12,7 @@
 
 - 用 `electron-builder` 打包为 zip，输出到 `release/`。`pnpm run dist` 只打包，`pnpm run release` 打包并上传到 GitHub Release。
 - 用登录钥匙串中的自签名证书 `PageDock Code Signing` 签名，不公证、不申请时间戳。它的 designated requirement 绑定证书，而不是某一次构建，所以 Squirrel.Mac 接受后续版本。
-- 用 `electron-updater` 以 GitHub Releases 为更新源。发布脚本上传到 Draft Release，手动发布后已安装的应用才能看到更新。
+- 用 `electron-updater` 以 GitHub Releases 为更新源。`pnpm run release` 通过 `gh` 创建正式 Release 并上传 zip、blockmap 和 `latest-mac.yml`，已安装的应用立即能看到更新。
 - 更新体验：启动 15 秒后检查一次，之后每 4 小时检查；后台下载；下载完成后窗口底部出现"重启更新"提示，列表页和阅读页都有，也可以退出时自动安装。后台检查失败保持安静，手动检查失败给出中文原因。
 - 开发模式不连接更新服务，列表页显示"（开发模式）"。
 
@@ -38,6 +38,7 @@
 - `electron-updater@6.8.11` 有一个缺陷：差分下载的服务器中途断开时，主进程抛出未处理的错误并弹出系统对话框。升级到 `6.8.12` 后同一场景会记录日志并回退到完整下载。
 - `spctl` 拒绝该应用，符合预期：它没有 Apple 签发。
 - 用最终配置 `npm run dist` 启动打包后的应用，更新源指向真实的 GitHub Releases：线上还没有 Release 时，后台检查保持安静，手动检查显示"检查更新失败。"。
+- 向 GitHub Release 的真实上传：`pnpm run release` 创建带 zip、blockmap 和 `latest-mac.yml` 的正式 Release；0.1.0 应用检查到 0.1.1，后台下载完成后出现"重启更新"，退出安装，重新启动后版本为 0.1.1。
 
 这些结果说明签名链路和安装流程在本机可用，不代表其他 Mac 上的首次安装体验，见"尚未验证"。
 
@@ -53,4 +54,3 @@
 
 - 带隔离属性的真实下载安装，以及应用内更新之后在另一台 Mac 上 Gatekeeper 的表现。
 - 已安装的自签名版本能否原地升级到 Developer ID 签名的版本；如果不能，那次升级需要用户手动下载。
-- 向 GitHub Release 的真实上传；本次只验证了本地更新源。

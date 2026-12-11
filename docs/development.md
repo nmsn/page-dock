@@ -39,13 +39,13 @@ The app uses one window with a library view and a reader view. The reader is res
 
 ```sh
 pnpm run dist                               # signed app, zip and update files in release/
-GH_TOKEN=$(gh auth token) pnpm run release   # the same build, uploaded to a GitHub Release draft
+pnpm run release                             # the same build, published as a GitHub Release
 ```
 
 - **Signing.** Each build is signed with the self-signed identity `PageDock Code Signing` from the login keychain. macOS only installs an update that carries the same signature as the running app, so this certificate is what makes in-app updates work without an Apple Developer account. Back up `~/.page-dock/signing/PageDock-Code-Signing.p12` and its password (stored in the login keychain): without them, apps that are already installed cannot update. To set up a new machine, import the `.p12` into the login keychain with `security import <file> -T /usr/bin/codesign`, then trust it with `security add-trusted-cert -r trustRoot -p codeSign ~/.page-dock/signing/PageDock-Code-Signing.cert.pem`.
 - **Third-party notices.** `pnpm run notices` regenerates `THIRD-PARTY-NOTICES.md` from production dependencies. The file ships inside the app and is available from **Help → Open Source Notices**.
 - **First launch on another Mac.** The app is not notarized, so Gatekeeper blocks its first launch: open System Settings → Privacy & Security and click "Open Anyway".
-- **Releasing.** Bump `version` in `package.json`, commit, push, and run `pnpm run release`. It uploads the build to a draft GitHub Release for the tag `v<version>`; publish the draft (on GitHub, or `gh release edit v<version> --draft=false`) before installed apps can see it. The app checks for updates 15 seconds after launch and every 4 hours, downloads in the background, and installs when the user clicks "重启更新" or quits.
+- **Releasing.** Bump `version` in `package.json`, commit, push, and run `pnpm run release` with `gh` authenticated. It packages the app and creates a published GitHub Release for the tag `v<version>` with the zip, blockmap, and `latest-mac.yml`; installed apps can see it immediately. The script verifies that every asset is attached and that the release is not a draft. The app checks for updates 15 seconds after launch and every 4 hours, downloads in the background, and installs when the user clicks "重启更新" or quits.
 - **Data.** The packaged app and `pnpm run dev` share the library and global shortcut in `~/Library/Application Support/page-dock`. Each keeps its own appearance and EPUB preferences in `settings.json`. On the first launch after upgrading, existing preferences are imported from the corresponding browser storage.
 - **Developer ID later.** To switch to an Apple Developer ID, change `mac.identity`, remove `timestamp: none`, and add the notarization options in `electron-builder.yml`.
 

@@ -18,7 +18,7 @@
     "build": "pnpm run build:ocr && tsc --noEmit && vite build",
     "dist": "pnpm run build && electron-builder --mac --publish never",
     "dist:test": "pnpm run build && electron-builder --config electron-builder.test.yml --mac --arm64 --publish never",
-    "release": "pnpm run build && electron-builder --mac --publish always",
+    "release": "pnpm run build && electron-builder --mac --publish never && node scripts/publish-release.mjs",
     "typecheck": "tsc --noEmit",
     "notices": "node scripts/generate-notices.mjs",
     "postinstall": "electron-rebuild -f -w better-sqlite3"
