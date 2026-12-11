@@ -37,6 +37,12 @@ The app uses one window with a library view and a reader view. The reader is res
 
 ## Packaging and updates
 
+### Branch and release workflow
+
+- `main` is the default branch and stays ready to release. Start short-lived `feat/*`, `fix/*`, or `chore/*` branches from `main` and merge through a pull request after the macOS build check passes. This project does not use a long-lived `develop` branch.
+- Bump the version in `package.json` on a pull request to `main`. After it is merged and pushed, run `pnpm run release` from a clean local `main` that matches `origin/main`.
+- The release script refuses non-`main` branches, dirty worktrees, commits not pushed to `origin/main`, and version tags that point to another commit. It creates the release tag at the exact commit used for the build.
+
 ```sh
 pnpm run dist                               # signed app, zip and update files in release/
 pnpm run release                             # the same build, published as a GitHub Release
@@ -45,7 +51,7 @@ pnpm run release                             # the same build, published as a Gi
 - **Signing.** Each build is signed with the self-signed identity `PageDock Code Signing` from the login keychain. macOS only installs an update that carries the same signature as the running app, so this certificate is what makes in-app updates work without an Apple Developer account. Back up `~/.page-dock/signing/PageDock-Code-Signing.p12` and its password (stored in the login keychain): without them, apps that are already installed cannot update. To set up a new machine, import the `.p12` into the login keychain with `security import <file> -T /usr/bin/codesign`, then trust it with `security add-trusted-cert -r trustRoot -p codeSign ~/.page-dock/signing/PageDock-Code-Signing.cert.pem`.
 - **Third-party notices.** `pnpm run notices` regenerates `THIRD-PARTY-NOTICES.md` from production dependencies. The file ships inside the app and is available from **Help → Open Source Notices**.
 - **First launch on another Mac.** The app is not notarized, so Gatekeeper blocks its first launch: open System Settings → Privacy & Security and click "Open Anyway".
-- **Releasing.** Bump `version` in `package.json`, commit, push, and run `pnpm run release` with `gh` authenticated. It packages the app and creates a published GitHub Release for the tag `v<version>` with the zip, blockmap, and `latest-mac.yml`; installed apps can see it immediately. The script verifies that every asset is attached and that the release is not a draft. The app checks for updates 15 seconds after launch and every 4 hours, downloads in the background, and installs when the user clicks "重启更新" or quits.
+- **Releasing.** Run `pnpm run release` on `main` with `gh` authenticated and the `PageDock Code Signing` identity available in the login keychain. It creates a published GitHub Release for the tag `v<version>` with the zip, blockmap, and `latest-mac.yml`; installed apps can see it immediately. The script verifies that the version matches the update feed, the build commit matches `origin/main`, every asset is attached, and the release is not a draft. The app checks for updates 15 seconds after launch and every 4 hours, downloads in the background, and installs when the user clicks "重启更新" or quits.
 - **Data.** The packaged app and `pnpm run dev` share the library and global shortcut in `~/Library/Application Support/page-dock`. Each keeps its own appearance and EPUB preferences in `settings.json`. On the first launch after upgrading, existing preferences are imported from the corresponding browser storage.
 - **Developer ID later.** To switch to an Apple Developer ID, change `mac.identity`, remove `timestamp: none`, and add the notarization options in `electron-builder.yml`.
 
