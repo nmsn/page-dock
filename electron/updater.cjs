@@ -49,9 +49,9 @@ const createPackagedUpdater = ({ assertTrustedSender, broadcast }) => {
     setState({ status: "downloaded", version });
   });
   autoUpdater.on("error", (error) => {
-    // Background failures stay quiet. A failure after a download means the new
-    // version could not be verified, so it is always reported.
-    const report = manualCheck || state.status === "downloaded";
+    // Background check failures stay quiet. Once an update has been offered or
+    // downloaded, a failure means the user cannot install it, so it is reported.
+    const report = manualCheck || state.status === "downloading" || state.status === "downloaded";
     manualCheck = false;
     setState(report ? { status: "error", message: describeError(error) } : { status: "idle" });
   });
