@@ -1,0 +1,25 @@
+scripts/publish-release.mjs
+  s_892588d1425e57::t_0bef7be7b8ba47 17-49,86
+AGENTS.md
+  s_892588d1425e57::t_bdab7ff357ee5c 1-9
+.github/workflows/ci.yml
+  s_892588d1425e57::t_bdab7ff357ee5c 1-24
+docs/development.md
+  s_892588d1425e57::t_bdab7ff357ee5c 40-45,54
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "889ecbd1e0648ed1969e4b6022e8969b7f7ea947",
+  "prompts": {},
+  "sessions": {
+    "s_892588d1425e57": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a262fd-d243-7423-9ef6-06966c131445",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "nmsn <136696700@qq.com>"
+    }
+  }
+}
