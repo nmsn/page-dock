@@ -1,0 +1,19 @@
+electron/updater.cjs
+  s_892588d1425e57::t_8d20826cd63635 52-54
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "3de3b78a640fbf1a93baf41053ccec8ad37d9fa0",
+  "prompts": {},
+  "sessions": {
+    "s_892588d1425e57": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a262fd-d243-7423-9ef6-06966c131445",
+        "model": "zcode/GLM-5.4"
+      },
+      "human_author": "nmsn <136696700@qq.com>"
+    }
+  }
+}
